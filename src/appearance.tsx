@@ -100,7 +100,7 @@ export function AppearanceSettings() {
           <div>
             <h3 className="text-sm font-semibold">桌面圆盘</h3>
             <p className="mt-1 text-xs text-slate-400">
-              置顶显示运行中的会话数。单击展开快捷面板，拖动调整位置。
+              置顶显示运行中的会话数。单击查看剩余额度和会话状态，拖动时面板跟随。
             </p>
           </div>
           <button

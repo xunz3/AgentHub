@@ -21,6 +21,7 @@ import type {
 } from "./types";
 import { ToastProvider, useToast } from "./components/Toast";
 import type { SessionActionHandlers } from "./components/SessionDetailDrawer";
+import { OrbPanel } from "./views/OrbPanel";
 import { DesktopOrb } from "./views/DesktopOrb";
 import { TrayPopoverView } from "./views/TrayPopoverView";
 import { DashboardView, type DashboardTab } from "./views/DashboardView";
@@ -362,6 +363,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  if (route === "#orb-panel") return <OrbPanel />;
   if (route === "#orb") return <DesktopOrb />;
 
   return (

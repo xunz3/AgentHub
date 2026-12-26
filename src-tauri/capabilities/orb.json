@@ -3,7 +3,7 @@
   "identifier": "orb",
   "description": "Move and toggle the macOS desktop orb",
   "platforms": ["macOS"],
-  "windows": ["orb"],
+  "windows": ["orb", "orb-panel"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

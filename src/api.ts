@@ -445,8 +445,18 @@ export async function getRunningCount(): Promise<number | null> {
 
 export async function toggleOrbPopover(): Promise<void> {
   if (!isTauriRuntime()) {
-    window.location.hash = "#tray";
+    window.location.hash = "#orb-panel";
     return;
   }
   await invoke(IPC_COMMANDS.TOGGLE_ORB_POPOVER);
+}
+
+export async function getCachedSnapshot(): Promise<DashboardSnapshot | null> {
+  return isTauriRuntime()
+    ? invoke<DashboardSnapshot | null>(IPC_COMMANDS.GET_CACHED_SNAPSHOT)
+    : buildMockSnapshot();
+}
+
+export async function resizeOrbPanel(height: number): Promise<void> {
+  if (isTauriRuntime()) await invoke(IPC_COMMANDS.RESIZE_ORB_PANEL, { height });
 }

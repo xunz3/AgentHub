@@ -115,7 +115,6 @@ export function DesktopOrb() {
   const [count, setCount] = useState<number | null>(null);
   const press = useRef<Point | null>(null);
 
-
   useEffect(() => {
     let active = true;
     let received = false;
@@ -156,7 +155,7 @@ export function DesktopOrb() {
         if (!start || !(event.buttons & 1)) return;
         if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
         // Consume the press before handing control to AppKit. A synthetic
-        // click following a drag must never toggle the shared popover.
+        // click following a drag must never toggle the compact popover.
         press.current = null;
         if (isTauriRuntime()) void getCurrentWindow().startDragging().catch(console.error);
       }}

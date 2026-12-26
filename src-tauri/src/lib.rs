@@ -115,6 +115,14 @@ async fn get_dashboard_snapshot(
     Ok(snapshot)
 }
 
+/// Initial data for the compact panel without launching another provider poll.
+#[tauri::command]
+async fn get_cached_snapshot(
+    state: State<'_, AppState>,
+) -> Result<Option<DashboardSnapshot>, String> {
+    Ok(state.last_snapshot.read().await.clone())
+}
+
 /// The orb subscribes to normal snapshot updates. Seed it from memory when a
 /// refresh finished before its webview loaded, without polling providers again.
 #[tauri::command]
@@ -235,8 +243,14 @@ pub fn run() {
                 api.prevent_close();
                 let _ = window.hide();
             }
-            ("tray" | "orb", WindowEvent::CloseRequested { api, .. }) => {
+            ("tray" | "orb" | "orb-panel", WindowEvent::CloseRequested { api, .. }) => {
                 api.prevent_close();
+                let _ = window.hide();
+            }
+            ("orb", WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) => {
+                tray::follow_orb(window.app_handle());
+            }
+            ("orb-panel", WindowEvent::Focused(false)) => {
                 let _ = window.hide();
             }
             ("tray", WindowEvent::Focused(false)) => {
@@ -248,6 +262,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_dashboard_snapshot,
             get_running_count,
+            get_cached_snapshot,
+            tray::resize_orb_panel,
             tray::toggle_orb_popover,
             get_settings,
             update_settings,

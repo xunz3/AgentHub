@@ -1,6 +1,6 @@
 //! System tray icon, context menu, popover positioning, and window helpers.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::image::Image;
@@ -13,6 +13,10 @@ pub const TRAY_ID: &str = "agent-hub-tray";
 const MENU_SHOW_MAIN: &str = "show_main";
 const MENU_REFRESH: &str = "refresh";
 const MENU_QUIT: &str = "quit";
+
+const ORB_PANEL_WIDTH: f64 = 248.0;
+static ORB_PANEL_ON_LEFT: AtomicBool = AtomicBool::new(false);
+static ORB_PANEL_HEIGHT: AtomicU32 = AtomicU32::new(192);
 
 const POPOVER_FALLBACK_WIDTH: f64 = 380.0;
 const POPOVER_FALLBACK_HEIGHT: f64 = 520.0;
@@ -73,7 +77,7 @@ pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                toggle_popover(tray.app_handle(), Some(rect));
+                toggle_tray_popover(tray.app_handle(), rect);
             }
         });
 
@@ -116,6 +120,9 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
     if let Some(tray_win) = app.get_webview_window("tray") {
         let _ = tray_win.hide();
     }
+    if let Some(panel) = app.get_webview_window("orb-panel") {
+        let _ = panel.hide();
+    }
     if let Some(main_win) = app.get_webview_window("main") {
         main_win.show().map_err(|e| e.to_string())?;
         let _ = main_win.unminimize();
@@ -124,13 +131,84 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Both entry points share the same panel and focus-loss behavior.
-#[tauri::command]
-pub fn toggle_orb_popover(app: AppHandle) {
-    toggle_popover(&app, None);
+/// AppKit moves a child window in the same native drag operation as its
+/// parent. The menu-bar window stays independent and keeps its full layout.
+#[cfg(target_os = "macos")]
+fn create_orb_panel(app: &AppHandle, orb: &WebviewWindow) -> tauri::Result<WebviewWindow> {
+    tauri::WebviewWindowBuilder::new(
+        app,
+        "orb-panel",
+        tauri::WebviewUrl::App("index.html#orb-panel".into()),
+    )
+    .parent(orb)?
+    .title("Agent Hub")
+    .inner_size(
+        ORB_PANEL_WIDTH,
+        ORB_PANEL_HEIGHT.load(Ordering::Relaxed) as f64,
+    )
+    .decorations(false)
+    .transparent(true)
+    .resizable(false)
+    .always_on_top(true)
+    .visible_on_all_workspaces(true)
+    .skip_taskbar(true)
+    .accept_first_mouse(true)
+    .focused(false)
+    .visible(false)
+    .build()
 }
 
-fn toggle_popover(app: &AppHandle, rect: Option<Rect>) {
+#[tauri::command]
+pub fn toggle_orb_popover(app: AppHandle) -> Result<(), String> {
+    let orb = app.get_webview_window("orb").ok_or("Missing desktop orb")?;
+    // AppKit may order child windows forward when their parent first appears.
+    // Delay attachment until requested, avoiding both launch flicker and an
+    // extra WebView for users who keep the desktop orb disabled.
+    let panel = match app.get_webview_window("orb-panel") {
+        Some(panel) if panel.is_visible().map_err(|e| e.to_string())? => {
+            return panel.hide().map_err(|e| e.to_string());
+        }
+        Some(panel) => panel,
+        #[cfg(target_os = "macos")]
+        None => create_orb_panel(&app, &orb).map_err(|e| e.to_string())?,
+        #[cfg(not(target_os = "macos"))]
+        None => return show_main_window(&app),
+    };
+    if let Some(tray) = app.get_webview_window("tray") {
+        let _ = tray.hide();
+    }
+    position_popover_near_orb(&panel, &orb, None)
+        .and_then(|_| panel.show())
+        .and_then(|_| panel.set_focus())
+        .map_err(|e| e.to_string())
+}
+
+/// Native attachment handles translation. Correct for the Dock, screen edges,
+/// content height and display scale without moving a hidden panel or focusing it.
+pub fn follow_orb(app: &AppHandle) {
+    if let Some(panel) = app.get_webview_window("orb-panel") {
+        if panel.is_visible().unwrap_or(false) {
+            if let Some(orb) = app.get_webview_window("orb") {
+                let side = ORB_PANEL_ON_LEFT.load(Ordering::Relaxed);
+                let _ = position_popover_near_orb(&panel, &orb, Some(side));
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub fn resize_orb_panel(app: AppHandle, height: u32) {
+    // Long provider lists scroll inside the summary instead of taking over the desktop.
+    let height = height.clamp(80, 236);
+    if ORB_PANEL_HEIGHT.swap(height, Ordering::Relaxed) != height {
+        follow_orb(&app);
+    }
+}
+
+fn toggle_tray_popover(app: &AppHandle, rect: Rect) {
+    if let Some(panel) = app.get_webview_window("orb-panel") {
+        let _ = panel.hide();
+    }
     let Some(tray_win) = app.get_webview_window("tray") else {
         return;
     };
@@ -148,16 +226,7 @@ fn toggle_popover(app: &AppHandle, rect: Option<Rect>) {
         return;
     }
 
-    if let Some(rect) = rect {
-        position_popover_near_tray(&tray_win, rect);
-    } else if let Some(orb) = app.get_webview_window("orb") {
-        if let Err(error) = position_popover_near_orb(&tray_win, &orb) {
-            eprintln!("[agent-hub] could not position orb panel: {error}");
-            let _ = tray_win.center();
-        }
-    } else {
-        return;
-    }
+    position_popover_near_tray(&tray_win, rect);
     let _ = tray_win.show();
     let _ = tray_win.set_focus();
 }
@@ -281,7 +350,7 @@ fn position_popover_near_tray(tray_win: &WebviewWindow, rect: Rect) {
 
     let margin = (POPOVER_MARGIN_LOGICAL * scale).round() as i32;
     let bounds = monitor.as_ref().map(|m| {
-        // macOS shares the panel with the orb. Use the destination display's
+        // Use the destination display's
         // usable rectangle even if the panel last opened on another display.
         #[cfg(target_os = "macos")]
         let (pos, size) = (&m.work_area().position, &m.work_area().size);
@@ -299,8 +368,7 @@ fn position_popover_near_tray(tray_win: &WebviewWindow, rect: Rect) {
         LogicalSize::new(POPOVER_FALLBACK_WIDTH, POPOVER_FALLBACK_HEIGHT).to_physical(scale);
     #[cfg(target_os = "macos")]
     let win_size = {
-        // An orb click on a cramped display may have shrunk the shared window.
-        // Always start from its preferred size when returning to the tray.
+        // Restore the preferred size after opening on a smaller display.
         let size = bounds.map_or(preferred, |area| fit_panel(preferred, area, margin));
         let _ = tray_win.set_size(size.to_logical::<f64>(scale));
         size
@@ -339,6 +407,7 @@ fn orb_panel_layout(
     preferred: PhysicalSize<u32>,
     area: MonitorBounds,
     margin: i32,
+    previous_left: Option<bool>,
 ) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
     let left = area.x + margin;
     let top = area.y + margin;
@@ -350,7 +419,14 @@ fn orb_panel_layout(
     panel.width = panel.width.min(before.max(after).max(1) as u32);
     let width = panel.width as i32;
     let height = panel.height as i32;
-    let x = if before > after {
+    // Avoid a distracting jump across the cursor at the screen midpoint.
+    // Keep the current side until it can no longer fit the panel.
+    let on_left = match previous_left {
+        Some(true) if before >= width => true,
+        Some(false) if after >= width => false,
+        _ => before > after,
+    };
+    let x = if on_left {
         orb.x - width - margin
     } else {
         orb.x + size.width as i32 + margin
@@ -363,7 +439,11 @@ fn orb_panel_layout(
     (position, panel)
 }
 
-fn position_popover_near_orb(panel: &WebviewWindow, orb: &WebviewWindow) -> tauri::Result<()> {
+fn position_popover_near_orb(
+    panel: &WebviewWindow,
+    orb: &WebviewWindow,
+    previous_left: Option<bool>,
+) -> tauri::Result<()> {
     let Some(monitor) = orb.current_monitor()?.or(orb.primary_monitor()?) else {
         return panel.center();
     };
@@ -371,9 +451,13 @@ fn position_popover_near_orb(panel: &WebviewWindow, orb: &WebviewWindow) -> taur
     // Convert via logical points and use the orb display's menu/Dock-safe area.
     let scale = monitor.scale_factor();
     let work = monitor.work_area();
-    let preferred = LogicalSize::new(POPOVER_FALLBACK_WIDTH, POPOVER_FALLBACK_HEIGHT);
+    let preferred = LogicalSize::new(
+        ORB_PANEL_WIDTH,
+        ORB_PANEL_HEIGHT.load(Ordering::Relaxed) as f64,
+    );
+    let origin = orb.outer_position()?;
     let (target, size) = orb_panel_layout(
-        orb.outer_position()?,
+        origin,
         orb.outer_size()?,
         preferred.to_physical(scale),
         MonitorBounds {
@@ -383,9 +467,18 @@ fn position_popover_near_orb(panel: &WebviewWindow, orb: &WebviewWindow) -> taur
             height: work.size.height,
         },
         (POPOVER_MARGIN_LOGICAL * scale).round() as i32,
+        previous_left,
     );
-    panel.set_size(size.to_logical::<f64>(scale))?;
-    panel.set_position(target.to_logical::<f64>(scale))
+    ORB_PANEL_ON_LEFT.store(target.x < origin.x, Ordering::Relaxed);
+    // Avoid dispatching redundant resize/move events on every drag frame.
+    let panel_scale = panel.scale_factor()?;
+    if panel_scale != scale || panel.outer_size()? != size {
+        panel.set_size(size.to_logical::<f64>(scale))?;
+    }
+    if panel_scale != scale || panel.outer_position()? != target {
+        panel.set_position(target.to_logical::<f64>(scale))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -399,6 +492,27 @@ mod tests {
             width: 1920,
             height: 1080,
         }
+    }
+
+    #[test]
+    fn compact_panel_follows_the_drag_and_switches_only_at_an_edge() {
+        let at = |x, y, side| {
+            orb_panel_layout(
+                PhysicalPosition::new(x, y),
+                PhysicalSize::new(76, 76),
+                PhysicalSize::new(ORB_PANEL_WIDTH as u32, 188),
+                hd_monitor(),
+                8,
+                side,
+            )
+            .0
+        };
+        // Start on the right of the orb, then drag through the midpoint.
+        assert_eq!(at(100, 300, None), PhysicalPosition::new(184, 244));
+        assert_eq!(at(1200, 500, Some(false)), PhysicalPosition::new(1284, 444));
+        assert_eq!(at(1700, 500, Some(false)), PhysicalPosition::new(1444, 444));
+        assert_eq!(at(700, 600, Some(true)), PhysicalPosition::new(444, 544));
+        assert_eq!(at(10, 0, Some(true)), PhysicalPosition::new(94, 8));
     }
 
     #[test]
@@ -416,6 +530,7 @@ mod tests {
                 PhysicalSize::new(380, 520),
                 work,
                 8,
+                None,
             )
             .0
         };
@@ -436,13 +551,13 @@ mod tests {
         let size = PhysicalSize::new(152, 152);
         let panel = PhysicalSize::new(760, 1040);
         assert_eq!(
-            orb_panel_layout(orb, size, panel, work, 16),
+            orb_panel_layout(orb, size, panel, work, 16, None),
             (PhysicalPosition::new(-956, 92), panel)
         );
         work.width = 700;
         work.height = 900;
         assert_eq!(
-            orb_panel_layout(orb, size, panel, work, 16),
+            orb_panel_layout(orb, size, panel, work, 16, None),
             (
                 PhysicalPosition::new(-2864, 92),
                 PhysicalSize::new(668, 868)
@@ -460,7 +575,7 @@ mod tests {
             height: 475,
         };
         let orb = PhysicalSize::new(76, 76);
-        let at = |x| orb_panel_layout(PhysicalPosition::new(x, 200), orb, preferred, work, 8);
+        let at = |x| orb_panel_layout(PhysicalPosition::new(x, 200), orb, preferred, work, 8, None);
         // A centered orb leaves only 296 points on either side after margins.
         assert_eq!(
             at(312),
@@ -495,6 +610,7 @@ mod tests {
                             preferred,
                             area,
                             margin,
+                            None,
                         );
                         let right = pos.x + panel.width as i32;
                         assert!(pos.x >= area.x + margin && right <= -margin);

@@ -1,4 +1,7 @@
 /* All three backing layers must be clear, including WebKit's root canvas. */
+html.orb-panel,
+.orb-panel body,
+.orb-panel #root,
 html.orb-window,
 .orb-window body,
 .orb-window #root {
