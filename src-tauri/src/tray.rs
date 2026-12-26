@@ -516,6 +516,59 @@ mod tests {
     }
 
     #[test]
+    fn round_trip_drag_keeps_the_gap_as_quota_rows_change() {
+        // Replay a continuous drag on a secondary display. Feed each frame's
+        // actual side into the next one, just like the native move callback.
+        for scale in [1_i32, 2] {
+            let w = 1440 * scale;
+            let h = 800 * scale;
+            let area = MonitorBounds {
+                x: -w,
+                y: 38 * scale,
+                width: w as u32,
+                height: h as u32,
+            };
+            let margin = 8 * scale;
+            let button = 76 * scale;
+            let end = w - button;
+            let mut previous = None;
+            let mut changes = 0;
+            for offset in (0..=end).chain((0..end).rev()) {
+                let orb =
+                    PhysicalPosition::new(area.x + offset, area.y + offset * (h - button) / end);
+                // Simulate data arriving mid-drag, including the maximum height.
+                let height = [147, 191, 236][(offset / (80 * scale)) as usize % 3];
+                let (pos, size) = orb_panel_layout(
+                    orb,
+                    PhysicalSize::new(button as u32, button as u32),
+                    PhysicalSize::new(
+                        ORB_PANEL_WIDTH as u32 * scale as u32,
+                        (height * scale) as u32,
+                    ),
+                    area,
+                    margin,
+                    previous,
+                );
+                let left = pos.x < orb.x;
+                if previous.is_some_and(|old| old != left) {
+                    changes += 1;
+                }
+                previous = Some(left);
+                let gap = if left {
+                    orb.x - pos.x - size.width as i32
+                } else {
+                    pos.x - orb.x - button
+                };
+                assert_eq!(gap, margin);
+                assert_eq!(size.height as i32, height * scale);
+                assert!(pos.y >= area.y + margin);
+                assert!(pos.y + size.height as i32 <= area.y + h - margin);
+            }
+            assert_eq!(changes, 2, "one side change per crossing");
+        }
+    }
+
+    #[test]
     fn orb_opens_inward_and_avoids_menu_bar_and_dock() {
         let work = MonitorBounds {
             x: 0,

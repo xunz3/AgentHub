@@ -176,3 +176,10 @@ cargo test -p agent-hub-core -p agent-hub-cli
 # 仅测试桌面端 crate
 cargo test -p agent-hub
 ```
+
+在 macOS 图形桌面中，可运行独立的圆盘跟随测试。它会移动自己的测试窗口，检查弹窗间距、靠边换向、收起和重新展开，不启动额度采集。测试日志写入 `target/orb-follow.log`，末行 `Ok(())` 表示通过。此测试检查窗口联动，鼠标拖动手势仍需单独验证。
+
+```bash
+npm run build
+cargo run -p agent-hub --release --features tauri/custom-protocol --example orb_follow
+```

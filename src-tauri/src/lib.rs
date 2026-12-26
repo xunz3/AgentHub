@@ -200,6 +200,53 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// Generate the application assets and macOS Info.plist once per binary.
+/// Invoking the macro in both the library and the example duplicates the plist.
+pub fn desktop_context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
+}
+
+/// The native window smoke test uses exactly the same orb and event handlers
+/// as the desktop app, without launching providers or reading user settings.
+#[cfg(target_os = "macos")]
+pub fn create_desktop_orb(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+    tauri::WebviewWindowBuilder::new(app, "orb", tauri::WebviewUrl::App("index.html#orb".into()))
+        .title("Agent Hub")
+        .inner_size(76.0, 76.0)
+        .decorations(false)
+        .resizable(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .visible_on_all_workspaces(true)
+        .skip_taskbar(true)
+        .accept_first_mouse(true)
+        .focused(false)
+        .focusable(false)
+        .visible(false)
+        .build()
+}
+
+pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
+    match (window.label(), event) {
+        ("main" | "tray" | "orb" | "orb-panel", WindowEvent::CloseRequested { api, .. }) => {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        ("orb", WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) => {
+            tray::follow_orb(window.app_handle());
+        }
+        ("orb-panel", WindowEvent::Focused(false)) => {
+            let _ = window.hide();
+        }
+        ("tray", WindowEvent::Focused(false)) => {
+            tray::mark_tray_hidden_by_blur();
+            let _ = window.hide();
+        }
+        _ => {}
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_config = config::load_config().unwrap_or_else(|err| {
@@ -213,52 +260,13 @@ pub fn run() {
             tray::init_tray(app.handle())?;
             // Keep the tray usable if this optional webview fails to initialize.
             #[cfg(target_os = "macos")]
-            if let Err(error) = tauri::WebviewWindowBuilder::new(
-                app,
-                "orb",
-                tauri::WebviewUrl::App("index.html#orb".into()),
-            )
-            .title("Agent Hub")
-            .inner_size(76.0, 76.0)
-            .decorations(false)
-            .resizable(false)
-            .transparent(true)
-            .shadow(false)
-            .always_on_top(true)
-            .visible_on_all_workspaces(true)
-            .skip_taskbar(true)
-            .accept_first_mouse(true)
-            .focused(false)
-            .focusable(false)
-            .visible(false)
-            .build()
-            {
+            if let Err(error) = create_desktop_orb(app.handle()) {
                 eprintln!("[agent-hub] desktop orb unavailable: {error}");
             }
             spawn_background_refresh_loop(app.handle().clone());
             Ok(())
         })
-        .on_window_event(|window, event| match (window.label(), event) {
-            ("main", WindowEvent::CloseRequested { api, .. }) => {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-            ("tray" | "orb" | "orb-panel", WindowEvent::CloseRequested { api, .. }) => {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-            ("orb", WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) => {
-                tray::follow_orb(window.app_handle());
-            }
-            ("orb-panel", WindowEvent::Focused(false)) => {
-                let _ = window.hide();
-            }
-            ("tray", WindowEvent::Focused(false)) => {
-                tray::mark_tray_hidden_by_blur();
-                let _ = window.hide();
-            }
-            _ => {}
-        })
+        .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
             get_dashboard_snapshot,
             get_running_count,
@@ -274,6 +282,6 @@ pub fn run() {
             show_main_window,
             quit_app,
         ])
-        .run(tauri::generate_context!())
+        .run(desktop_context())
         .expect("error while running Agent Hub");
 }
