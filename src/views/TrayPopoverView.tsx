@@ -2,11 +2,14 @@ import {
   ArrowUpRight,
   ExternalLink,
   FolderOpen,
+  Moon,
   Power,
+  Sun,
   RefreshCw,
   Terminal,
   Zap,
 } from "lucide-react";
+import { useAppearance } from "../appearance";
 import type { DashboardSnapshot, WorkingSession } from "../types";
 import {
   formatRelativeTime,
@@ -47,6 +50,9 @@ export function TrayPopoverView({
   onQuit: () => void;
   sessionActions: SessionActionHandlers;
 }) {
+  const { appearance, update } = useAppearance();
+  const isDark = appearance.theme === "dark";
+  const toggleLabel = isDark ? "切换到浅色主题" : "切换到深色主题";
   const runningCount = snapshot?.runningCount ?? 0;
   const allSessions = snapshot?.sessions ?? [];
 
@@ -62,9 +68,9 @@ export function TrayPopoverView({
   const hasMoreSessions = sortedSessions.length > MAX_TRAY_SESSIONS;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0B0D12] text-slate-100">
+    <div className="flex h-full w-full flex-col overflow-auto bg-canvas text-slate-100 [&>*]:min-w-[280px]">
       {/* Compact 44px Header */}
-      <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#10141C] px-3">
+      <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-ink/[0.08] bg-chrome px-3">
         <div className="flex min-w-0 items-center gap-2">
           <BrandMark size="sm" />
           <span className="truncate text-[13px] font-semibold tracking-tight text-slate-100">
@@ -84,7 +90,7 @@ export function TrayPopoverView({
               <span>{runningCount} 运行中</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-ink/[0.08] bg-ink/[0.04] px-2 py-0.5 text-[11px] text-slate-400">
               <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
               <span>空闲</span>
             </span>
@@ -96,7 +102,7 @@ export function TrayPopoverView({
             disabled={refreshing}
             title="强制刷新实时配额与会话 (⌘R)"
             aria-label="强制刷新实时配额与会话"
-            className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.08] bg-[#161B26] text-slate-300 transition-colors hover:border-white/[0.16] hover:bg-[#191F2C] hover:text-white disabled:opacity-60"
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-ink/[0.08] bg-elevated text-slate-300 transition-colors hover:border-ink/[0.16] hover:bg-elevated hover:text-ink disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3 w-3 ${refreshing ? "animate-spin text-indigo-300" : ""}`}
@@ -106,7 +112,7 @@ export function TrayPopoverView({
           <button
             type="button"
             onClick={onOpenMainWindow}
-            className="inline-flex h-6 items-center gap-0.5 rounded-md border border-indigo-400/25 bg-indigo-500/15 px-2 text-[11px] font-medium text-indigo-200 transition-colors hover:bg-indigo-500/25 hover:text-white"
+            className="inline-flex h-6 items-center gap-0.5 rounded-md border border-indigo-400/25 bg-indigo-500/15 px-2 text-[11px] font-medium text-indigo-200 transition-colors hover:bg-indigo-500/25 hover:text-ink"
           >
             <span>主窗口</span>
             <ArrowUpRight className="h-3 w-3" />
@@ -115,12 +121,12 @@ export function TrayPopoverView({
       </header>
 
       {/* Quota & Balance Compact Strip */}
-      <div className="shrink-0 border-b border-white/[0.07] px-2.5 py-1.5">
+      <div className="shrink-0 border-b border-ink/[0.07] px-2.5 py-1.5">
         {loading && !snapshot ? (
           <div className="space-y-1.5">
-            <div className="h-14 animate-pulse rounded-lg bg-[#12161F]" />
-            <div className="h-20 animate-pulse rounded-lg bg-[#12161F]" />
-            <div className="h-8 animate-pulse rounded-lg bg-[#12161F]" />
+            <div className="h-14 animate-pulse rounded-lg bg-card" />
+            <div className="h-20 animate-pulse rounded-lg bg-card" />
+            <div className="h-8 animate-pulse rounded-lg bg-card" />
           </div>
         ) : snapshot ? (
           <TrayQuotaStrip
@@ -129,14 +135,14 @@ export function TrayPopoverView({
             onConfigureDeepSeek={onOpenMainSettings}
           />
         ) : (
-          <div className="rounded-lg border border-white/[0.08] bg-[#12161F] px-3 py-2 text-xs text-slate-400">
+          <div className="rounded-lg border border-ink/[0.08] bg-card px-3 py-2 text-xs text-slate-400">
             等待加载 Agent 状态…
           </div>
         )}
       </div>
 
       {/* Scrollable Working Sessions List */}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-[110px] flex-1 flex-col">
         <div className="flex shrink-0 items-center justify-between px-3 pb-1 pt-1.5">
           <span className="text-[11px] font-medium tracking-wide text-slate-400">
             Working Sessions
@@ -148,7 +154,7 @@ export function TrayPopoverView({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {visibleSessions.length === 0 ? (
-            <div className="flex h-full min-h-[100px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#12161F]/40 px-4 text-center">
+            <div className="flex h-full min-h-[100px] flex-col items-center justify-center rounded-lg border border-dashed border-ink/[0.08] bg-card/40 px-4 text-center">
               <p className="text-xs text-slate-400">暂无活跃或近期工作会话</p>
               <p className="mt-1 text-[10px] text-slate-500">
                 启动 Codex 或 Antigravity 后将自动出现在此处
@@ -169,7 +175,7 @@ export function TrayPopoverView({
                 <button
                   type="button"
                   onClick={onOpenMainWindow}
-                  className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-white/[0.07] bg-[#12161F]/80 py-1.5 text-[11px] font-medium text-indigo-300 transition-colors hover:border-indigo-400/25 hover:bg-[#191F2C]"
+                  className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-ink/[0.07] bg-card/80 py-1.5 text-[11px] font-medium text-indigo-300 transition-colors hover:border-indigo-400/25 hover:bg-elevated"
                 >
                   <span>在主窗口查看全部 {sortedSessions.length} 个会话</span>
                   <ArrowUpRight className="h-3 w-3" />
@@ -181,12 +187,22 @@ export function TrayPopoverView({
       </div>
 
       {/* Compact 32px Footer */}
-      <footer className="flex h-8 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#10141C] px-3 text-[11px] text-slate-500">
+      <footer className="flex h-8 shrink-0 items-center justify-between border-t border-ink/[0.08] bg-chrome px-3 text-[11px] text-slate-500">
         <span className="tabular-nums">
           {snapshot
             ? `更新于 ${formatTimeClock(snapshot.collectedAt)}`
             : "尚未同步"}
         </span>
+        <button
+          type="button"
+          title={toggleLabel}
+          aria-label={toggleLabel}
+          onClick={() => update({ theme: isDark ? "light" : "dark" })}
+          className="ml-auto mr-2 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-slate-400 hover:bg-ink/[0.08] hover:text-ink"
+        >
+          {isDark ? <Sun size={13} /> : <Moon size={13} />}
+          {isDark ? "浅色" : "深色"}
+        </button>
         <button
           type="button"
           onClick={onQuit}
@@ -216,8 +232,8 @@ function TraySessionRow({
     <div
       className={`group rounded-lg border px-2.5 py-1.5 transition-colors ${
         isRunning
-          ? "border-emerald-500/20 bg-[#12191E] hover:border-emerald-500/35 hover:bg-[#162026]"
-          : "border-white/[0.06] bg-[#12161F] hover:border-white/[0.12] hover:bg-[#191F2C]"
+          ? "border-emerald-500/20 bg-active hover:border-emerald-500/35 hover:bg-active-hover"
+          : "border-ink/[0.06] bg-card hover:border-ink/[0.12] hover:bg-elevated"
       }`}
     >
       <div className="flex items-center gap-2">
@@ -258,7 +274,7 @@ function TraySessionRow({
                 onClick={() => session.cwd && actions.onOpenDirectory(session.cwd)}
                 title={`打开目录: ${session.cwd}`}
                 aria-label="打开目录"
-                className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-slate-100"
+                className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-ink/[0.08] hover:text-slate-100"
               >
                 <FolderOpen className="h-3 w-3" />
               </button>
@@ -267,7 +283,7 @@ function TraySessionRow({
                 onClick={() => session.cwd && actions.onOpenTerminal(session.cwd)}
                 title={`在此目录打开终端: ${session.cwd}`}
                 aria-label="打开终端"
-                className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-slate-100"
+                className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-ink/[0.08] hover:text-slate-100"
               >
                 <Terminal className="h-3 w-3" />
               </button>
@@ -278,7 +294,7 @@ function TraySessionRow({
             onClick={() => actions.onOpenAgentApp(session.agentId)}
             title={`打开 ${session.agentName}`}
             aria-label="打开应用"
-            className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-indigo-300"
+            className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-ink/[0.08] hover:text-indigo-300"
           >
             <ExternalLink className="h-3 w-3" />
           </button>

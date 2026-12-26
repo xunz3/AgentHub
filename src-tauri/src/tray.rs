@@ -6,9 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{
-    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Position, Rect, WebviewWindow,
-};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewWindow};
 
 pub const TRAY_ID: &str = "agent-hub-tray";
 
@@ -75,7 +73,7 @@ pub fn init_tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                toggle_tray_popover(tray.app_handle(), rect);
+                toggle_popover(tray.app_handle(), Some(rect));
             }
         });
 
@@ -126,8 +124,13 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Toggle the `tray` popover window, positioning it cleanly near the clicked tray icon rect.
-fn toggle_tray_popover(app: &AppHandle, rect: Rect) {
+/// Both entry points share the same panel and focus-loss behavior.
+#[tauri::command]
+pub fn toggle_orb_popover(app: AppHandle) {
+    toggle_popover(&app, None);
+}
+
+fn toggle_popover(app: &AppHandle, rect: Option<Rect>) {
     let Some(tray_win) = app.get_webview_window("tray") else {
         return;
     };
@@ -145,7 +148,16 @@ fn toggle_tray_popover(app: &AppHandle, rect: Rect) {
         return;
     }
 
-    position_popover_near_tray(&tray_win, rect);
+    if let Some(rect) = rect {
+        position_popover_near_tray(&tray_win, rect);
+    } else if let Some(orb) = app.get_webview_window("orb") {
+        if let Err(error) = position_popover_near_orb(&tray_win, &orb) {
+            eprintln!("[agent-hub] could not position orb panel: {error}");
+            let _ = tray_win.center();
+        }
+    } else {
+        return;
+    }
     let _ = tray_win.show();
     let _ = tray_win.set_focus();
 }
@@ -267,18 +279,14 @@ fn position_popover_near_tray(tray_win: &WebviewWindow, rect: Rect) {
     let icon_pos = rect.position.to_physical::<i32>(scale);
     let icon_size = rect.size.to_physical::<u32>(scale);
 
-    let win_size = tray_win
-        .outer_size()
-        .ok()
-        .filter(|s| s.width > 0 && s.height > 0)
-        .unwrap_or_else(|| {
-            LogicalSize::new(POPOVER_FALLBACK_WIDTH, POPOVER_FALLBACK_HEIGHT).to_physical(scale)
-        });
-
     let margin = (POPOVER_MARGIN_LOGICAL * scale).round() as i32;
     let bounds = monitor.as_ref().map(|m| {
-        let pos = m.position();
-        let size = m.size();
+        // macOS shares the panel with the orb. Use the destination display's
+        // usable rectangle even if the panel last opened on another display.
+        #[cfg(target_os = "macos")]
+        let (pos, size) = (&m.work_area().position, &m.work_area().size);
+        #[cfg(not(target_os = "macos"))]
+        let (pos, size) = (m.position(), m.size());
         MonitorBounds {
             x: pos.x,
             y: pos.y,
@@ -287,8 +295,97 @@ fn position_popover_near_tray(tray_win: &WebviewWindow, rect: Rect) {
         }
     });
 
+    let preferred =
+        LogicalSize::new(POPOVER_FALLBACK_WIDTH, POPOVER_FALLBACK_HEIGHT).to_physical(scale);
+    #[cfg(target_os = "macos")]
+    let win_size = {
+        // An orb click on a cramped display may have shrunk the shared window.
+        // Always start from its preferred size when returning to the tray.
+        let size = bounds.map_or(preferred, |area| fit_panel(preferred, area, margin));
+        let _ = tray_win.set_size(size.to_logical::<f64>(scale));
+        size
+    };
+    #[cfg(not(target_os = "macos"))]
+    let win_size = tray_win
+        .outer_size()
+        .ok()
+        .filter(|s| s.width > 0 && s.height > 0)
+        .unwrap_or(preferred);
+
     let target = compute_popover_position(icon_pos, icon_size, win_size, bounds, margin);
-    let _ = tray_win.set_position(Position::Physical(target));
+    #[cfg(target_os = "macos")]
+    let _ = tray_win.set_position(target.to_logical::<f64>(scale));
+    #[cfg(not(target_os = "macos"))]
+    let _ = tray_win.set_position(tauri::Position::Physical(target));
+}
+
+/// Keep the window itself inside the usable area. Clamping only its origin
+/// leaves the footer behind the Dock on short displays.
+fn fit_panel(preferred: PhysicalSize<u32>, area: MonitorBounds, margin: i32) -> PhysicalSize<u32> {
+    let inset = 2 * margin as u32;
+    PhysicalSize::new(
+        preferred.width.min(area.width.saturating_sub(inset).max(1)),
+        preferred
+            .height
+            .min(area.height.saturating_sub(inset).max(1)),
+    )
+}
+
+/// Choose the wider side in the destination monitor's physical coordinates.
+/// Return both dimensions and position so a narrowed panel never covers the orb.
+fn orb_panel_layout(
+    orb: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    preferred: PhysicalSize<u32>,
+    area: MonitorBounds,
+    margin: i32,
+) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+    let left = area.x + margin;
+    let top = area.y + margin;
+    let right = area.x + area.width as i32 - margin;
+    let bottom = area.y + area.height as i32 - margin;
+    let mut panel = fit_panel(preferred, area, margin);
+    let before = orb.x - left - margin;
+    let after = right - (orb.x + size.width as i32) - margin;
+    panel.width = panel.width.min(before.max(after).max(1) as u32);
+    let width = panel.width as i32;
+    let height = panel.height as i32;
+    let x = if before > after {
+        orb.x - width - margin
+    } else {
+        orb.x + size.width as i32 + margin
+    };
+    let y = orb.y + (size.height as i32 - height) / 2;
+    let position = PhysicalPosition::new(
+        x.clamp(left, (right - width).max(left)),
+        y.clamp(top, (bottom - height).max(top)),
+    );
+    (position, panel)
+}
+
+fn position_popover_near_orb(panel: &WebviewWindow, orb: &WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = orb.current_monitor()?.or(orb.primary_monitor()?) else {
+        return panel.center();
+    };
+    // The hidden panel can still be on a display with a different scale factor.
+    // Convert via logical points and use the orb display's menu/Dock-safe area.
+    let scale = monitor.scale_factor();
+    let work = monitor.work_area();
+    let preferred = LogicalSize::new(POPOVER_FALLBACK_WIDTH, POPOVER_FALLBACK_HEIGHT);
+    let (target, size) = orb_panel_layout(
+        orb.outer_position()?,
+        orb.outer_size()?,
+        preferred.to_physical(scale),
+        MonitorBounds {
+            x: work.position.x,
+            y: work.position.y,
+            width: work.size.width,
+            height: work.size.height,
+        },
+        (POPOVER_MARGIN_LOGICAL * scale).round() as i32,
+    );
+    panel.set_size(size.to_logical::<f64>(scale))?;
+    panel.set_position(target.to_logical::<f64>(scale))
 }
 
 #[cfg(test)]
@@ -301,6 +398,114 @@ mod tests {
             y: 0,
             width: 1920,
             height: 1080,
+        }
+    }
+
+    #[test]
+    fn orb_opens_inward_and_avoids_menu_bar_and_dock() {
+        let work = MonitorBounds {
+            x: 0,
+            y: 38,
+            width: 1440,
+            height: 800,
+        };
+        let at = |x, y| {
+            orb_panel_layout(
+                PhysicalPosition::new(x, y),
+                PhysicalSize::new(76, 76),
+                PhysicalSize::new(380, 520),
+                work,
+                8,
+            )
+            .0
+        };
+        assert_eq!(at(10, 38), PhysicalPosition::new(94, 46));
+        assert_eq!(at(1350, 760), PhysicalPosition::new(962, 310));
+        assert_eq!(at(1200, 400), PhysicalPosition::new(812, 178));
+    }
+
+    #[test]
+    fn orb_handles_retina_display_left_of_primary_and_small_work_areas() {
+        let mut work = MonitorBounds {
+            x: -2880,
+            y: 76,
+            width: 2880,
+            height: 1600,
+        };
+        let orb = PhysicalPosition::new(-180, 80);
+        let size = PhysicalSize::new(152, 152);
+        let panel = PhysicalSize::new(760, 1040);
+        assert_eq!(
+            orb_panel_layout(orb, size, panel, work, 16),
+            (PhysicalPosition::new(-956, 92), panel)
+        );
+        work.width = 700;
+        work.height = 900;
+        assert_eq!(
+            orb_panel_layout(orb, size, panel, work, 16),
+            (
+                PhysicalPosition::new(-2864, 92),
+                PhysicalSize::new(668, 868)
+            )
+        );
+    }
+
+    #[test]
+    fn orb_layout_fits_short_displays_and_restores_full_size_at_the_edge() {
+        let preferred = PhysicalSize::new(380, 520);
+        let work = MonitorBounds {
+            x: 0,
+            y: 32,
+            width: 700,
+            height: 475,
+        };
+        let orb = PhysicalSize::new(76, 76);
+        let at = |x| orb_panel_layout(PhysicalPosition::new(x, 200), orb, preferred, work, 8);
+        // A centered orb leaves only 296 points on either side after margins.
+        assert_eq!(
+            at(312),
+            (PhysicalPosition::new(396, 40), PhysicalSize::new(296, 459))
+        );
+        assert_eq!(
+            at(624),
+            (PhysicalPosition::new(236, 40), PhysicalSize::new(380, 459))
+        );
+        assert_eq!(fit_panel(preferred, hd_monitor(), 8), preferred);
+    }
+
+    #[test]
+    fn orb_panel_never_overlaps_the_button_or_crosses_the_work_area() {
+        for scale in [1, 2] {
+            for (w, h) in [(700, 475), (800, 575), (1440, 800), (1080, 1810)] {
+                let area = MonitorBounds {
+                    x: -w * scale,
+                    y: 38 * scale,
+                    width: (w * scale) as u32,
+                    height: (h * scale) as u32,
+                };
+                let margin = 8 * scale;
+                let side = 76 * scale;
+                let button = PhysicalSize::new(side as u32, side as u32);
+                let preferred = PhysicalSize::new(380 * scale as u32, 520 * scale as u32);
+                for x in (area.x..=-side).step_by(17) {
+                    for y in (area.y..=area.y + h * scale - side).step_by(23) {
+                        let (pos, panel) = orb_panel_layout(
+                            PhysicalPosition::new(x, y),
+                            button,
+                            preferred,
+                            area,
+                            margin,
+                        );
+                        let right = pos.x + panel.width as i32;
+                        assert!(pos.x >= area.x + margin && right <= -margin);
+                        assert!(
+                            pos.y >= area.y + margin
+                                && pos.y + panel.height as i32 <= area.y + h * scale - margin
+                        );
+                        assert!(right + margin <= x || pos.x >= x + side + margin);
+                    }
+                }
+            }
         }
     }
 

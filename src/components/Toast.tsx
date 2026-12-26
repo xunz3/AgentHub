@@ -71,10 +71,10 @@ export function ToastProvider({
         {toasts.map((toast) => {
           const styles =
             toast.variant === "success"
-              ? "border-emerald-500/25 bg-[#11191a]/95 text-emerald-100"
+              ? "border-emerald-500/25 bg-active/95 text-emerald-100"
               : toast.variant === "error"
-                ? "border-rose-500/30 bg-[#1e1216]/95 text-rose-100"
-                : "border-white/[0.12] bg-[#171c28]/95 text-slate-100";
+                ? "border-rose-500/30 bg-danger/95 text-rose-100"
+                : "border-ink/[0.12] bg-elevated/95 text-slate-100";
 
           const Icon =
             toast.variant === "success"
@@ -100,7 +100,7 @@ export function ToastProvider({
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded p-0.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-100"
+                className="rounded p-0.5 text-slate-400 transition-colors hover:bg-ink/10 hover:text-slate-100"
                 aria-label="关闭提示"
               >
                 <X className="h-3 w-3" />

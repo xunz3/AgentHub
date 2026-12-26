@@ -4,9 +4,42 @@
 
 :root {
   color-scheme: dark;
-  --surface-canvas: #0b0d12;
-  --surface-card: #12161f;
-  --surface-elevated: #191f2c;
+  --surface-canvas: 11 13 18;
+  --surface-sidebar: 14 17 24;
+  --surface-chrome: 16 20 28;
+  --surface-card: 18 22 31;
+  --surface-elevated: 25 31 44;
+  --surface-active: 18 25 30;
+  --surface-active-hover: 22 32 38;
+  --surface-danger: 30 18 22;
+  --ink: 255 255 255;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-canvas: 245 247 251;
+  --surface-sidebar: 237 241 248;
+  --surface-chrome: 250 251 254;
+  --surface-card: 255 255 255;
+  --surface-elevated: 228 234 244;
+  --surface-active: 239 253 247;
+  --surface-active-hover: 225 248 239;
+  --surface-danger: 255 241 242;
+  --ink: 15 23 42;
+  --text-slate-100: 15 23 42;
+  --text-slate-200: 30 41 59;
+  --text-slate-300: 51 65 85;
+  --text-slate-400: 71 85 105;
+  --text-slate-500: 86 100 123;
+  --text-slate-600: 100 116 139;
+  --text-indigo: 67 56 202;
+  --text-cyan: 14 96 120;
+  --text-emerald: 4 108 80;
+  --text-rose: 170 18 57;
+  --text-amber: 146 64 14;
+  --text-violet: 109 40 217;
+  --text-teal: 15 104 99;
+  --text-sky: 3 105 161;
 }
 
 html,
@@ -15,8 +48,8 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--surface-canvas);
-  color: #f1f5f9;
+  background-color: rgb(var(--surface-canvas));
+  color: rgb(var(--text-slate-100, 241 245 249));
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter",
     "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -55,21 +88,6 @@ pre,
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.36);
-}
-
-@layer utilities {
-  .bg-obsidian {
-    background-color: #0b0d12;
-  }
-  .bg-card {
-    background-color: #12161f;
-  }
-  .bg-elevated {
-    background-color: #191f2c;
-  }
-  .border-hairline {
-    border-color: rgba(255, 255, 255, 0.08);
-  }
 }
 
 @keyframes subtle-pulse-ring {

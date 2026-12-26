@@ -1,0 +1,75 @@
+/* All three backing layers must be clear, including WebKit's root canvas. */
+html.orb-window,
+.orb-window body,
+.orb-window #root {
+  background: transparent;
+}
+
+.orb-window #root {
+  display: grid;
+  place-items: center;
+}
+
+.desktop-orb {
+  --rim: #818cf8;
+  --highlight: #67e8f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  color: rgb(var(--text-slate-100, 241 245 249));
+  background:
+    radial-gradient(circle at 35% 8%, rgb(var(--surface-elevated)), rgb(var(--surface-card)) 80%) padding-box,
+    linear-gradient(145deg, var(--highlight), var(--rim) 60%, #a78bfa) border-box;
+  box-shadow: 0 2px 6px #02061740, inset 0 0 0 3px rgb(var(--surface-card));
+  cursor: grab;
+  touch-action: none;
+  transition: transform 130ms ease;
+}
+
+[data-theme="light"] .desktop-orb {
+  --rim: #6366f1;
+  --highlight: #0891b2;
+}
+
+.desktop-orb:hover { transform: scale(1.04); }
+.desktop-orb:active { transform: scale(0.97); cursor: grabbing; }
+.desktop-orb:focus-visible { outline: 2px solid var(--rim); outline-offset: 2px; }
+.desktop-orb[data-running="true"] { --highlight: #34d399; }
+
+.desktop-orb strong {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 19px;
+  line-height: 23px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.desktop-orb strong svg { color: rgb(var(--text-emerald, 52 211 153)); }
+.orb-mark { position: relative; display: grid; place-items: center; color: var(--rim); }
+.orb-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--highlight);
+}
+.orb-caption {
+  font-size: 10px;
+  line-height: 13px;
+  color: rgb(var(--text-slate-400, 184 196 216));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-orb { transition: none; }
+}

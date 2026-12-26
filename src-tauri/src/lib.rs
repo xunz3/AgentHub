@@ -115,6 +115,14 @@ async fn get_dashboard_snapshot(
     Ok(snapshot)
 }
 
+/// The orb subscribes to normal snapshot updates. Seed it from memory when a
+/// refresh finished before its webview loaded, without polling providers again.
+#[tauri::command]
+async fn get_running_count(state: State<'_, AppState>) -> Result<Option<u32>, String> {
+    let snapshot = state.last_snapshot.read().await;
+    Ok(snapshot.as_ref().map(|s| s.running_count))
+}
+
 #[tauri::command]
 async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
     let cfg = state.config.read().await;
@@ -195,11 +203,39 @@ pub fn run() {
         .manage(AppState::new(initial_config))
         .setup(|app| {
             tray::init_tray(app.handle())?;
+            // Keep the tray usable if this optional webview fails to initialize.
+            #[cfg(target_os = "macos")]
+            if let Err(error) = tauri::WebviewWindowBuilder::new(
+                app,
+                "orb",
+                tauri::WebviewUrl::App("index.html#orb".into()),
+            )
+            .title("Agent Hub")
+            .inner_size(76.0, 76.0)
+            .decorations(false)
+            .resizable(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .visible_on_all_workspaces(true)
+            .skip_taskbar(true)
+            .accept_first_mouse(true)
+            .focused(false)
+            .focusable(false)
+            .visible(false)
+            .build()
+            {
+                eprintln!("[agent-hub] desktop orb unavailable: {error}");
+            }
             spawn_background_refresh_loop(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| match (window.label(), event) {
             ("main", WindowEvent::CloseRequested { api, .. }) => {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            ("tray" | "orb", WindowEvent::CloseRequested { api, .. }) => {
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -211,6 +247,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_dashboard_snapshot,
+            get_running_count,
+            tray::toggle_orb_popover,
             get_settings,
             update_settings,
             open_directory,

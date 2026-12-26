@@ -436,3 +436,17 @@ export async function subscribeNavigateTab(
   });
   return unlisten;
 }
+
+export async function getRunningCount(): Promise<number | null> {
+  return isTauriRuntime()
+    ? invoke<number | null>(IPC_COMMANDS.GET_RUNNING_COUNT)
+    : buildMockSnapshot().runningCount;
+}
+
+export async function toggleOrbPopover(): Promise<void> {
+  if (!isTauriRuntime()) {
+    window.location.hash = "#tray";
+    return;
+  }
+  await invoke(IPC_COMMANDS.TOGGLE_ORB_POPOVER);
+}
