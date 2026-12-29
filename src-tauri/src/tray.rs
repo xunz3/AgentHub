@@ -207,43 +207,57 @@ fn create_orb_panel(app: &AppHandle, orb: &WebviewWindow) -> tauri::Result<Webvi
 
 // Creating a WebView2 window inside a synchronous IPC callback can deadlock.
 // Serialize clicks so a second press during creation closes the same panel.
+#[cfg(windows)]
 #[tauri::command]
 pub async fn toggle_orb_popover(app: AppHandle) -> Result<(), String> {
     static TOGGLE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _guard = TOGGLE.lock().await;
-    let orb = app.get_webview_window("orb").ok_or("Missing desktop orb")?;
-    // AppKit may order child windows forward when their parent first appears.
-    // Delay attachment until requested, avoiding both launch flicker and an
-    // extra WebView for users who keep the desktop orb disabled.
-    let panel = match app.get_webview_window("orb-panel") {
-        Some(panel) => panel,
-        #[cfg(any(target_os = "macos", windows))]
-        None => create_orb_panel(&app, &orb).map_err(|e| e.to_string())?,
-        #[cfg(not(any(target_os = "macos", windows)))]
-        None => return show_main_window(&app),
-    };
+    if app.get_webview_window("orb-panel").is_none() {
+        let orb = app.get_webview_window("orb").ok_or("Missing desktop orb")?;
+        create_orb_panel(&app, &orb).map_err(|e| e.to_string())?;
+    }
     // Check visibility and show the panel in one UI turn. A settings change
     // during creation or positioning must not leave an orphaned panel.
     let (tx, rx) = tokio::sync::oneshot::channel();
+    let handle = app.clone();
     app.run_on_main_thread(move || {
-        let _ = tx.send(toggle_panel(&orb, &panel));
+        let _ = tx.send(toggle_panel(&handle));
     })
     .map_err(|e| e.to_string())?;
-    rx.await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    rx.await.map_err(|e| e.to_string())?
 }
 
-fn toggle_panel(orb: &WebviewWindow, panel: &WebviewWindow) -> tauri::Result<()> {
-    if panel.is_visible()? || !orb.is_visible()? {
-        return panel.hide();
+// Keep AppKit parent lookup and attachment on the main thread.
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn toggle_orb_popover(app: AppHandle) -> Result<(), String> {
+    toggle_panel(&app)
+}
+
+fn toggle_panel(app: &AppHandle) -> Result<(), String> {
+    let orb = app.get_webview_window("orb").ok_or("Missing desktop orb")?;
+    if !orb.is_visible().map_err(|e| e.to_string())? {
+        return Ok(());
     }
-    if let Some(tray) = orb.app_handle().get_webview_window("tray") {
+    // AppKit may order child windows forward when their parent first appears.
+    // Attach only on the first click, after the orb is visible.
+    let panel = match app.get_webview_window("orb-panel") {
+        Some(panel) if panel.is_visible().map_err(|e| e.to_string())? => {
+            return panel.hide().map_err(|e| e.to_string());
+        }
+        Some(panel) => panel,
+        #[cfg(target_os = "macos")]
+        None => create_orb_panel(app, &orb).map_err(|e| e.to_string())?,
+        #[cfg(not(target_os = "macos"))]
+        None => return show_main_window(app),
+    };
+    if let Some(tray) = app.get_webview_window("tray") {
         let _ = tray.hide();
     }
-    position_popover_near_orb(panel, orb, None)?;
-    panel.show()?;
-    panel.set_focus()
+    position_popover_near_orb(&panel, &orb, None)
+        .and_then(|_| panel.show())
+        .and_then(|_| panel.set_focus())
+        .map_err(|e| e.to_string())
 }
 
 /// Follow moves and correct for the work area, content height and display
