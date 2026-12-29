@@ -158,6 +158,7 @@ export const IPC_COMMANDS = {
   GET_CACHED_SNAPSHOT: "get_cached_snapshot",
   RESIZE_ORB_PANEL: "resize_orb_panel",
   GET_RUNNING_COUNT: "get_running_count",
+  SET_ORB_VISIBLE: "set_orb_visible",
   TOGGLE_ORB_POPOVER: "toggle_orb_popover",
   GET_SETTINGS: "get_settings",
   UPDATE_SETTINGS: "update_settings",

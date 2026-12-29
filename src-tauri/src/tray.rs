@@ -131,9 +131,53 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// AppKit moves a child window in the same native drag operation as its
-/// parent. The menu-bar window stays independent and keeps its full layout.
-#[cfg(target_os = "macos")]
+/// Show the orb without activating it, and always hide both windows together.
+#[tauri::command]
+pub fn set_orb_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    let orb = app.get_webview_window("orb").ok_or("Missing desktop orb")?;
+    if !visible {
+        if let Some(panel) = app.get_webview_window("orb-panel") {
+            let _ = panel.hide();
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
+        let hwnd = orb.hwnd().map_err(|e| e.to_string())?;
+        // Tauri's show() activates even an initially unfocused window. Use
+        // the same native API for both transitions so the dashboard keeps focus.
+        // SAFETY: the handle belongs to the live orb on this UI thread.
+        unsafe {
+            let _ = ShowWindow(hwnd, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        if visible { orb.show() } else { orb.hide() }.map_err(|e| e.to_string())
+    }
+}
+
+/// A pointer-down can activate the orb before the webview decides between a
+/// click and a drag. Dismiss only when focus has left both windows.
+#[cfg(windows)]
+pub(crate) fn dismiss_inactive_orb_panel(app: &AppHandle) {
+    let Some(panel) = app.get_webview_window("orb-panel") else {
+        return;
+    };
+    // WebView2 gives keyboard focus to a child, so is_focused() on both
+    // top-level windows can be false. Check the active top-level HWND instead.
+    // SAFETY: GetActiveWindow reads the current UI thread's active window.
+    let active = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() };
+    let orb = app.get_webview_window("orb");
+    if panel.hwnd().ok() != Some(active) && orb.and_then(|o| o.hwnd().ok()) != Some(active) {
+        let _ = panel.hide();
+    }
+}
+
+/// AppKit moves the child window with its parent. Windows keeps the owned
+/// window above the orb but relies on the move handler to translate it.
+#[cfg(any(target_os = "macos", windows))]
 fn create_orb_panel(app: &AppHandle, orb: &WebviewWindow) -> tauri::Result<WebviewWindow> {
     tauri::WebviewWindowBuilder::new(
         app,
@@ -146,8 +190,11 @@ fn create_orb_panel(app: &AppHandle, orb: &WebviewWindow) -> tauri::Result<Webvi
         ORB_PANEL_WIDTH,
         ORB_PANEL_HEIGHT.load(Ordering::Relaxed) as f64,
     )
+    .min_inner_size(1.0, 1.0)
     .decorations(false)
     .transparent(true)
+    .shadow(!cfg!(windows))
+    .no_redirection_bitmap(cfg!(windows))
     .resizable(false)
     .always_on_top(true)
     .visible_on_all_workspaces(true)
@@ -158,33 +205,49 @@ fn create_orb_panel(app: &AppHandle, orb: &WebviewWindow) -> tauri::Result<Webvi
     .build()
 }
 
+// Creating a WebView2 window inside a synchronous IPC callback can deadlock.
+// Serialize clicks so a second press during creation closes the same panel.
 #[tauri::command]
-pub fn toggle_orb_popover(app: AppHandle) -> Result<(), String> {
+pub async fn toggle_orb_popover(app: AppHandle) -> Result<(), String> {
+    static TOGGLE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _guard = TOGGLE.lock().await;
     let orb = app.get_webview_window("orb").ok_or("Missing desktop orb")?;
     // AppKit may order child windows forward when their parent first appears.
     // Delay attachment until requested, avoiding both launch flicker and an
     // extra WebView for users who keep the desktop orb disabled.
     let panel = match app.get_webview_window("orb-panel") {
-        Some(panel) if panel.is_visible().map_err(|e| e.to_string())? => {
-            return panel.hide().map_err(|e| e.to_string());
-        }
         Some(panel) => panel,
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         None => create_orb_panel(&app, &orb).map_err(|e| e.to_string())?,
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", windows)))]
         None => return show_main_window(&app),
     };
-    if let Some(tray) = app.get_webview_window("tray") {
-        let _ = tray.hide();
-    }
-    position_popover_near_orb(&panel, &orb, None)
-        .and_then(|_| panel.show())
-        .and_then(|_| panel.set_focus())
+    // Check visibility and show the panel in one UI turn. A settings change
+    // during creation or positioning must not leave an orphaned panel.
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(toggle_panel(&orb, &panel));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await
+        .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
 }
 
-/// Native attachment handles translation. Correct for the Dock, screen edges,
-/// content height and display scale without moving a hidden panel or focusing it.
+fn toggle_panel(orb: &WebviewWindow, panel: &WebviewWindow) -> tauri::Result<()> {
+    if panel.is_visible()? || !orb.is_visible()? {
+        return panel.hide();
+    }
+    if let Some(tray) = orb.app_handle().get_webview_window("tray") {
+        let _ = tray.hide();
+    }
+    position_popover_near_orb(panel, orb, None)?;
+    panel.show()?;
+    panel.set_focus()
+}
+
+/// Follow moves and correct for the work area, content height and display
+/// scale without moving a hidden panel or focusing it.
 pub fn follow_orb(app: &AppHandle) {
     if let Some(panel) = app.get_webview_window("orb-panel") {
         if panel.is_visible().unwrap_or(false) {
@@ -448,7 +511,7 @@ fn position_popover_near_orb(
         return panel.center();
     };
     // The hidden panel can still be on a display with a different scale factor.
-    // Convert via logical points and use the orb display's menu/Dock-safe area.
+    // Use the orb display's usable area, excluding the Dock or taskbar.
     let scale = monitor.scale_factor();
     let work = monitor.work_area();
     let preferred = LogicalSize::new(
@@ -471,12 +534,26 @@ fn position_popover_near_orb(
     );
     ORB_PANEL_ON_LEFT.store(target.x < origin.x, Ordering::Relaxed);
     // Avoid dispatching redundant resize/move events on every drag frame.
-    let panel_scale = panel.scale_factor()?;
-    if panel_scale != scale || panel.outer_size()? != size {
-        panel.set_size(size.to_logical::<f64>(scale))?;
+    #[cfg(windows)]
+    {
+        // A logical position would be multiplied by the panel's old DPI.
+        // Move first, then correct any automatic WM_DPICHANGED resize.
+        if panel.outer_position()? != target {
+            panel.set_position(target)?;
+        }
+        if panel.outer_size()? != size {
+            panel.set_size(size)?;
+        }
     }
-    if panel_scale != scale || panel.outer_position()? != target {
-        panel.set_position(target.to_logical::<f64>(scale))?;
+    #[cfg(not(windows))]
+    {
+        let panel_scale = panel.scale_factor()?;
+        if panel_scale != scale || panel.outer_size()? != size {
+            panel.set_size(size.to_logical::<f64>(scale))?;
+        }
+        if panel_scale != scale || panel.outer_position()? != target {
+            panel.set_position(target.to_logical::<f64>(scale))?;
+        }
     }
     Ok(())
 }
@@ -519,17 +596,18 @@ mod tests {
     fn round_trip_drag_keeps_the_gap_as_quota_rows_change() {
         // Replay a continuous drag on a secondary display. Feed each frame's
         // actual side into the next one, just like the native move callback.
-        for scale in [1_i32, 2] {
-            let w = 1440 * scale;
-            let h = 800 * scale;
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let pixels = |points: i32| (f64::from(points) * scale).round() as i32;
+            let w = pixels(1440);
+            let h = pixels(800);
             let area = MonitorBounds {
                 x: -w,
-                y: 38 * scale,
+                y: pixels(38),
                 width: w as u32,
                 height: h as u32,
             };
-            let margin = 8 * scale;
-            let button = 76 * scale;
+            let margin = pixels(8);
+            let button = pixels(76);
             let end = w - button;
             let mut previous = None;
             let mut changes = 0;
@@ -537,14 +615,11 @@ mod tests {
                 let orb =
                     PhysicalPosition::new(area.x + offset, area.y + offset * (h - button) / end);
                 // Simulate data arriving mid-drag, including the maximum height.
-                let height = [147, 191, 236][(offset / (80 * scale)) as usize % 3];
+                let height = [147, 191, 236][(offset / pixels(80)) as usize % 3];
                 let (pos, size) = orb_panel_layout(
                     orb,
                     PhysicalSize::new(button as u32, button as u32),
-                    PhysicalSize::new(
-                        ORB_PANEL_WIDTH as u32 * scale as u32,
-                        (height * scale) as u32,
-                    ),
+                    LogicalSize::new(ORB_PANEL_WIDTH, f64::from(height)).to_physical(scale),
                     area,
                     margin,
                     previous,
@@ -560,7 +635,7 @@ mod tests {
                     pos.x - orb.x - button
                 };
                 assert_eq!(gap, margin);
-                assert_eq!(size.height as i32, height * scale);
+                assert_eq!(size.height as i32, pixels(height));
                 assert!(pos.y >= area.y + margin);
                 assert!(pos.y + size.height as i32 <= area.y + h - margin);
             }

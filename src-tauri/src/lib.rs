@@ -208,34 +208,55 @@ pub fn desktop_context() -> tauri::Context<tauri::Wry> {
 
 /// The native window smoke test uses exactly the same orb and event handlers
 /// as the desktop app, without launching providers or reading user settings.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub fn create_desktop_orb(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
-    tauri::WebviewWindowBuilder::new(app, "orb", tauri::WebviewUrl::App("index.html#orb".into()))
-        .title("Agent Hub")
-        .inner_size(76.0, 76.0)
-        .decorations(false)
-        .resizable(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .visible_on_all_workspaces(true)
-        .skip_taskbar(true)
-        .accept_first_mouse(true)
-        .focused(false)
-        .focusable(false)
-        .visible(false)
-        .build()
+    const SIDE: f64 = 76.0;
+    let orb = tauri::WebviewWindowBuilder::new(
+        app,
+        "orb",
+        tauri::WebviewUrl::App("index.html#orb".into()),
+    )
+    .title("Agent Hub")
+    .inner_size(SIDE, SIDE)
+    .min_inner_size(SIDE, SIDE)
+    .decorations(false)
+    .resizable(false)
+    .transparent(true)
+    .shadow(false)
+    .no_redirection_bitmap(cfg!(windows))
+    .always_on_top(true)
+    .visible_on_all_workspaces(true)
+    .skip_taskbar(true)
+    .accept_first_mouse(true)
+    .focused(false)
+    .focusable(false)
+    .visible(false)
+    .build()?;
+    // CreateWindowEx applies the system minimum tracking width before the
+    // window's own constraints are installed. Correct it while still hidden.
+    #[cfg(windows)]
+    orb.set_size(tauri::LogicalSize::new(SIDE, SIDE))?;
+    Ok(orb)
 }
 
 pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
     match (window.label(), event) {
-        ("main" | "tray" | "orb" | "orb-panel", WindowEvent::CloseRequested { api, .. }) => {
+        ("orb", WindowEvent::CloseRequested { api, .. }) => {
+            api.prevent_close();
+            let _ = tray::set_orb_visible(window.app_handle().clone(), false);
+        }
+        ("main" | "tray" | "orb-panel", WindowEvent::CloseRequested { api, .. }) => {
             api.prevent_close();
             let _ = window.hide();
         }
         ("orb", WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) => {
             tray::follow_orb(window.app_handle());
         }
+        #[cfg(windows)]
+        ("orb" | "orb-panel", WindowEvent::Focused(false)) => {
+            tray::dismiss_inactive_orb_panel(window.app_handle());
+        }
+        #[cfg(not(windows))]
         ("orb-panel", WindowEvent::Focused(false)) => {
             let _ = window.hide();
         }
@@ -259,7 +280,7 @@ pub fn run() {
         .setup(|app| {
             tray::init_tray(app.handle())?;
             // Keep the tray usable if this optional webview fails to initialize.
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             if let Err(error) = create_desktop_orb(app.handle()) {
                 eprintln!("[agent-hub] desktop orb unavailable: {error}");
             }
@@ -271,6 +292,7 @@ pub fn run() {
             get_dashboard_snapshot,
             get_running_count,
             get_cached_snapshot,
+            tray::set_orb_visible,
             tray::resize_orb_panel,
             tray::toggle_orb_popover,
             get_settings,

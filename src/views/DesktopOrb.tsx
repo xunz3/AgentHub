@@ -12,6 +12,7 @@ import { useAppearance } from "../appearance";
 import {
   getRunningCount,
   isTauriRuntime,
+  setOrbVisible,
   subscribeSnapshotUpdates,
   toggleOrbPopover,
 } from "../api";
@@ -19,8 +20,9 @@ import "./DesktopOrb.css";
 
 const POSITION_KEY = "agent-hub:orb-position";
 type Point = { x: number; y: number };
+type SavedPosition = Point & { monitor?: string };
 
-function readPosition(): Point | null {
+function readPosition(): SavedPosition | null {
   try {
     const p = JSON.parse(localStorage.getItem(POSITION_KEY) ?? "null");
     return Number.isFinite(p?.x) && Number.isFinite(p?.y) ? p : null;
@@ -29,9 +31,11 @@ function readPosition(): Point | null {
   }
 }
 
-// macOS reports each monitor's coordinates in its own physical pixels.
-// Persist logical points so a change of Retina scale does not move the orb.
-function contains(monitor: Monitor, p: Point) {
+function matchesDisplay(monitor: Monitor, p: SavedPosition) {
+  // Windows uses a shared physical desktop. Dividing each display's origin
+  // by its own DPI can produce overlapping logical rectangles.
+  if (p.monitor) return monitor.name === p.monitor;
+  // Keep the original global logical coordinates on macOS.
   const origin = monitor.position.toLogical(monitor.scaleFactor);
   const size = monitor.size.toLogical(monitor.scaleFactor);
   return p.x >= origin.x && p.y >= origin.y &&
@@ -42,29 +46,40 @@ async function placeOrb(restore: boolean, cancelled: () => boolean) {
   const orb = getCurrentWindow();
   const saved = restore ? readPosition() : null;
   const display = restore
-    ? saved && (await availableMonitors()).find((m) => contains(m, saved))
+    ? saved && (await availableMonitors()).find((m) => matchesDisplay(m, saved))
     : await currentMonitor();
   const monitor = display || await primaryMonitor();
   if (!monitor || cancelled()) return;
 
   const scale = await orb.scaleFactor();
   const size = (await orb.outerSize()).toLogical(scale);
-  const current = (await orb.outerPosition()).toLogical(scale);
+  const position = await orb.outerPosition();
+  const current = position.toLogical(scale);
   const origin = monitor.workArea.position.toLogical(monitor.scaleFactor);
   const area = monitor.workArea.size.toLogical(monitor.scaleFactor);
   const right = origin.x + area.width - size.width;
   const bottom = origin.y + area.height - size.height;
   // Keep the entire button clickable after dragging past an edge, changing
   // resolution or disconnecting a display. Start near the bottom right.
-  const p = display && (restore ? saved : current);
+  const windows = navigator.platform.startsWith("Win");
+  const restored = saved?.monitor ? { x: origin.x + saved.x, y: origin.y + saved.y } : saved;
+  const p = display && (restore ? restored : current);
   const x = Math.max(origin.x, Math.min(right, p?.x ?? right - 18));
   const y = Math.max(origin.y, Math.min(bottom, p?.y ?? bottom - 36));
   if (cancelled()) return;
-  if (current.x !== x || current.y !== y) {
-    await orb.setPosition(new LogicalPosition(x, y));
+  const target = new LogicalPosition(x, y);
+  if (windows) {
+    // The hidden window may still use the previous screen's DPI.
+    const physical = target.toPhysical(monitor.scaleFactor).round();
+    if (position.x !== physical.x || position.y !== physical.y) await orb.setPosition(physical);
+  } else if (current.x !== x || current.y !== y) {
+    await orb.setPosition(target);
   }
   if (!restore && !cancelled()) {
-    localStorage.setItem(POSITION_KEY, JSON.stringify({ x, y }));
+    const next = windows && monitor.name
+      ? { monitor: monitor.name, x: x - origin.x, y: y - origin.y }
+      : { x, y };
+    localStorage.setItem(POSITION_KEY, JSON.stringify(next));
   }
 }
 
@@ -78,33 +93,38 @@ function useOrbWindow(visible: boolean) {
     if (!isTauriRuntime()) return;
     const orb = getCurrentWindow();
     if (!visible) {
-      void orb.hide().catch(console.error);
+      void setOrbVisible(false).catch(console.error);
       return;
     }
 
     let disposed = false;
     let timer: number | undefined;
-    let unlisten: (() => void) | undefined;
+    const listeners: Array<() => void> = [];
     // Native dragging may consume pointerup. Debounce actual window movement
     // instead of relying on the webview to receive the end of every drag.
+    function schedulePlacement() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void placeOrb(false, () => disposed).catch(console.error);
+      }, 250);
+    }
+    function register(stop: () => void) {
+      if (disposed) stop();
+      else listeners.push(stop);
+    }
     async function show() {
       await placeOrb(true, () => disposed).catch(console.error);
       if (disposed) return;
-      await orb.show();
-      const stop = await orb.onMoved(() => {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => {
-          void placeOrb(false, () => disposed).catch(console.error);
-        }, 250);
-      });
-      if (disposed) stop();
-      else unlisten = stop;
+      await setOrbVisible(true);
+      if (disposed) return;
+      void orb.onMoved(schedulePlacement).then(register).catch(console.error);
+      void orb.onScaleChanged(schedulePlacement).then(register).catch(console.error);
     }
     void show().catch(console.error);
     return () => {
       disposed = true;
       window.clearTimeout(timer);
-      unlisten?.();
+      for (const stop of listeners) stop();
     };
   }, [visible]);
 }
@@ -154,7 +174,7 @@ export function DesktopOrb() {
         const start = press.current;
         if (!start || !(event.buttons & 1)) return;
         if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
-        // Consume the press before handing control to AppKit. A synthetic
+        // Consume the press before handing control to the OS. A synthetic
         // click following a drag must never toggle the compact popover.
         press.current = null;
         if (isTauriRuntime()) void getCurrentWindow().startDragging().catch(console.error);

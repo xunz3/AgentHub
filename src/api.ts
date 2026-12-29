@@ -443,6 +443,10 @@ export async function getRunningCount(): Promise<number | null> {
     : buildMockSnapshot().runningCount;
 }
 
+export async function setOrbVisible(visible: boolean): Promise<void> {
+  if (isTauriRuntime()) await invoke(IPC_COMMANDS.SET_ORB_VISIBLE, { visible });
+}
+
 export async function toggleOrbPopover(): Promise<void> {
   if (!isTauriRuntime()) {
     window.location.hash = "#orb-panel";

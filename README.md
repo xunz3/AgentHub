@@ -1,6 +1,6 @@
 # Agent Hub
 
-轻量级跨平台（**macOS、Windows、Linux** — 桌面端 + 无 GUI 独立 CLI）本地 AI Coding Agent 统筹台。桌面端基于 **Tauri v2 + Rust + React + TypeScript + Tailwind CSS** 构建，提供**系统托盘气泡（Tray Popover）**与**完整桌面看板（Main Dashboard）**，macOS 还支持可拖动的桌面圆盘；终端 / 服务器等无 GUI 环境可直接运行零依赖的独立 `agent-hub-cli`。
+轻量级跨平台（**macOS、Windows、Linux** — 桌面端 + 无 GUI 独立 CLI）本地 AI Coding Agent 统筹台。桌面端基于 **Tauri v2 + Rust + React + TypeScript + Tailwind CSS** 构建，提供**系统托盘气泡（Tray Popover）**与**完整桌面看板（Main Dashboard）**，macOS 和 Windows 还支持可拖动的桌面圆盘。终端 / 服务器等无 GUI 环境可直接运行零依赖的独立 `agent-hub-cli`。
 
 ## 架构概览（Cargo Workspace）
 
@@ -23,8 +23,8 @@
 - **DeepSeek API（官方余额监控）**
   - 调用官方 `GET https://api.deepseek.com/user/balance`，展示可用状态、总余额及充值/赠送明细（优先展示 CNY）。
 - **桌面圆盘与外观**
-  - macOS 默认在桌面右下方显示置顶圆盘。单击圆盘可查看剩余额度和两条近期会话，运行中的会话优先。拖动圆盘时小面板跟随移动，靠近屏幕边缘会自动换边。单击会话区的箭头打开主看板，再次单击圆盘或点击面板外部即可收起。菜单栏保留完整快捷面板。
-  - 拖动圆盘可以调整位置，重启后会恢复。断开原显示器后，圆盘会回到可用屏幕内。可在主看板的「设置 → 桌面圆盘」中关闭或重新开启。
+  - macOS 和 Windows 默认在桌面右下方显示置顶圆盘。单击圆盘可查看剩余额度、余额和两条近期会话，运行中的会话优先。单击会话区的箭头打开主看板，再次单击圆盘或点击面板外部即可收起。菜单栏 / 系统托盘保留完整快捷面板。
+  - 拖动圆盘时小面板跟随移动，靠近屏幕边缘会自动换边，并避开 Dock 或任务栏。重启后会恢复圆盘位置，原显示器断开时会回到主屏幕。可在主看板的「设置 → 桌面圆盘」中关闭或重新开启。
   - 在「设置 → 外观主题」或快捷面板底部切换深色和浅色。主看板、快捷面板和圆盘同步切换，选择会保存在本机。
 - **托盘气泡 + 主看板 + 快捷操作**
   - 菜单栏 / 系统托盘实时显示运行中会话数（macOS 标题栏显示 `⚡N`），左键弹出 `380×520` 紧凑气泡，右键提供打开主看板、立即刷新、退出菜单；关闭主窗口默认最小化到托盘。
@@ -105,14 +105,20 @@ open "target/release/bundle/macos/Agent Hub.app"
 **Windows：**
 
 请先安装以下前置依赖：
-- **Visual Studio C++ Build Tools**（勾选 "Desktop development with C++" / MSVC v143 + Windows SDK）
+- **Visual Studio C++ Build Tools**（勾选 "Desktop development with C++"，包含 MSVC 和 Windows SDK）
 - **Microsoft Edge WebView2 Runtime**（Windows 11 默认内置，Windows 10 按需安装）
 - **Node.js 20+** 与 **Rust stable（MSVC toolchain）**
 
 ```powershell
-npm install
-npm run tauri -- build
+npm ci
+# 开发模式，退出后可继续打包
+npm run tauri -- dev
+
+# 生成 EXE 和 MSI 安装包
+npm run tauri -- build --bundles 'nsis,msi'
 ```
+
+安装包分别位于 `target/release/bundle/nsis/` 和 `target/release/bundle/msi/`。
 
 **Linux（Ubuntu / Debian 示例）：**
 
@@ -177,9 +183,11 @@ cargo test -p agent-hub-core -p agent-hub-cli
 cargo test -p agent-hub
 ```
 
-在 macOS 图形桌面中，可运行独立的圆盘跟随测试。它会移动自己的测试窗口，检查弹窗间距、靠边换向、收起和重新展开，不启动额度采集。测试日志写入 `target/orb-follow.log`，末行 `Ok(())` 表示通过。此测试检查窗口联动，鼠标拖动手势仍需单独验证。
+在 macOS 或 Windows 图形桌面中，可运行独立的圆盘跟随测试。它通过圆盘按钮打开小面板，移动自己的测试窗口，用模拟数据检查置顶、间距、靠边换向、内容高度变化和重新展开，不启动额度采集。Windows 还会检查焦点在圆盘与面板之间切换时能否保持展开、焦点移出后能否收起，以及重新启用圆盘时是否抢走焦点。测试日志写入 `target/orb-follow.log`，末行 `Ok(())` 表示通过。
 
 ```bash
 npm run build
 cargo run -p agent-hub --release --features tauri/custom-protocol --example orb_follow
 ```
+
+实际鼠标手势需在桌面端单独验证。展开面板后拖动圆盘到屏幕两侧，确认松开鼠标时面板保持展开，再单击圆盘确认面板只收起一次。使用缩放比例不同的显示器时，可跨屏拖动并重启，检查位置恢复和任务栏避让。

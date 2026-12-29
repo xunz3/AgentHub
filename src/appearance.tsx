@@ -73,7 +73,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
 
 export function AppearanceSettings() {
   const { appearance, update } = useAppearance();
-  const showOrbOption = navigator.platform.startsWith("Mac");
+  const showOrbOption = /^(Mac|Win)/.test(navigator.platform);
   return (
     <section className="divide-y divide-ink/[0.08] rounded-xl border border-ink/[0.08] bg-card px-5">
       <div className="flex items-center justify-between gap-4 py-4">

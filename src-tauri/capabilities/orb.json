@@ -1,14 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "orb",
-  "description": "Move and toggle the macOS desktop orb",
-  "platforms": ["macOS"],
+  "description": "Move and toggle the desktop orb and its compact panel",
+  "platforms": ["macOS", "windows"],
   "windows": ["orb", "orb-panel"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
-    "core:window:allow-set-position",
-    "core:window:allow-show",
-    "core:window:allow-hide"
+    "core:window:allow-set-position"
   ]
 }
