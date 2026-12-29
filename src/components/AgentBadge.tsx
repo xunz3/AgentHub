@@ -198,7 +198,7 @@ export function UsageProgressBar({
 
   return (
     <div
-      className={`w-full overflow-hidden rounded-full bg-white/[0.07] ${heightClass}`}
+      className={`w-full overflow-hidden rounded-full bg-ink/[0.07] ${heightClass}`}
       role="progressbar"
       aria-label={summary}
       aria-valuenow={Math.round(used)}

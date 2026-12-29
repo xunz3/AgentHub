@@ -21,6 +21,8 @@ import type {
 } from "./types";
 import { ToastProvider, useToast } from "./components/Toast";
 import type { SessionActionHandlers } from "./components/SessionDetailDrawer";
+import { OrbPanel } from "./views/OrbPanel";
+import { DesktopOrb } from "./views/DesktopOrb";
 import { TrayPopoverView } from "./views/TrayPopoverView";
 import { DashboardView, type DashboardTab } from "./views/DashboardView";
 
@@ -352,13 +354,17 @@ function AgentHubShell({ isTray }: { isTray: boolean }) {
 }
 
 export default function App() {
-  const [isTray, setIsTray] = useState(() => window.location.hash === "#tray");
+  const [route, setRoute] = useState(window.location.hash);
+  const isTray = route === "#tray";
 
   useEffect(() => {
-    const onHashChange = () => setIsTray(window.location.hash === "#tray");
+    const onHashChange = () => setRoute(window.location.hash);
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  if (route === "#orb-panel") return <OrbPanel />;
+  if (route === "#orb") return <DesktopOrb />;
 
   return (
     <ToastProvider compact={isTray}>

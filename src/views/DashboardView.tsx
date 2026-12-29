@@ -47,6 +47,7 @@ import {
   getQuotaUsageParts,
   getRemainingColorClass,
 } from "../components/AgentBadge";
+import { AppearanceSettings } from "../appearance";
 import { ProviderQuotaCard } from "../components/QuotaCards";
 import {
   SessionDetailDrawer,
@@ -129,9 +130,9 @@ export function DashboardView({
   ];
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[#0B0D12] text-slate-100">
+    <div className="flex h-full w-full overflow-hidden bg-canvas text-slate-100">
       {/* Left Sidebar (220px) */}
-      <aside className="flex w-[220px] shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[#0E1118] px-3 py-4">
+      <aside className="flex w-[220px] shrink-0 flex-col justify-between border-r border-ink/[0.08] bg-sidebar px-3 py-4">
         <div>
           {/* Brand Header */}
           <div className="flex items-center gap-2.5 px-2 pb-5">
@@ -165,8 +166,8 @@ export function DashboardView({
                   onClick={() => onTabChange(item.id)}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                     isActive
-                      ? "border border-white/[0.09] bg-[#191F2C] font-medium text-white shadow-sm"
-                      : "border border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                      ? "border border-ink/[0.09] bg-elevated font-medium text-ink shadow-sm"
+                      : "border border-transparent text-slate-400 hover:bg-ink/[0.04] hover:text-slate-200"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -199,7 +200,7 @@ export function DashboardView({
         </div>
 
         {/* Bottom Status Card */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#12161F] p-3">
+        <div className="rounded-xl border border-ink/[0.08] bg-card p-3">
           <div className="flex items-center justify-between text-[11px]">
             <span className="flex items-center gap-1.5 text-slate-300">
               <span
@@ -226,7 +227,7 @@ export function DashboardView({
             onClick={onRefresh}
             disabled={refreshing}
             title="强制刷新实时配额与会话 (⌘R)"
-            className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#191F2C] py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] hover:text-white disabled:opacity-60"
+            className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-ink/[0.09] bg-elevated py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-ink/[0.16] hover:bg-ink/[0.08] hover:text-ink disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${
@@ -514,7 +515,7 @@ function OverviewTab({
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-48 animate-pulse rounded-xl border border-white/[0.06] bg-[#12161F]"
+                className="h-48 animate-pulse rounded-xl border border-ink/[0.06] bg-card"
               />
             ))}
           </div>
@@ -551,13 +552,13 @@ function OverviewTab({
           </button>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#12161F]">
+        <div className="overflow-hidden rounded-xl border border-ink/[0.08] bg-card">
           {recentSessions.length === 0 ? (
             <div className="px-6 py-10 text-center text-xs text-slate-400">
               尚未发现本地工作会话
             </div>
           ) : (
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-ink/[0.06]">
               {recentSessions.map((session) => (
                 <SessionRow
                   key={session.id}
@@ -588,7 +589,7 @@ function KpiCard({
   sub: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#12161F] p-4 transition-colors hover:border-white/[0.12]">
+    <div className="rounded-xl border border-ink/[0.08] bg-card p-4 transition-colors hover:border-ink/[0.12]">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-slate-400">{label}</span>
         {icon}
@@ -679,7 +680,7 @@ function SessionsTab({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.08] bg-[#12161F] p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ink/[0.08] bg-card p-3">
         {/* Search Input */}
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
@@ -688,7 +689,7 @@ function SessionsTab({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索标题、目录路径、模型或 Git 分支…"
-            className="w-full rounded-lg border border-white/[0.08] bg-[#0B0D12] py-1.5 pl-8 pr-7 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400/50 focus:outline-none"
+            className="w-full rounded-lg border border-ink/[0.08] bg-canvas py-1.5 pl-8 pr-7 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400/50 focus:outline-none"
           />
           {query && (
             <button
@@ -703,7 +704,7 @@ function SessionsTab({
         </div>
 
         {/* Agent Filter Pills */}
-        <div className="flex items-center gap-1 rounded-lg border border-white/[0.07] bg-[#0B0D12] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-ink/[0.07] bg-canvas p-0.5">
           {agentOptions.map((opt) => (
             <button
               key={opt.id}
@@ -711,7 +712,7 @@ function SessionsTab({
               onClick={() => setAgentFilter(opt.id)}
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 agentFilter === opt.id
-                  ? "bg-[#191F2C] text-white"
+                  ? "bg-elevated text-ink"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -721,7 +722,7 @@ function SessionsTab({
         </div>
 
         {/* Status Filter Pills */}
-        <div className="flex items-center gap-1 rounded-lg border border-white/[0.07] bg-[#0B0D12] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-ink/[0.07] bg-canvas p-0.5">
           {(
             [
               { id: "all", label: "全部" },
@@ -735,7 +736,7 @@ function SessionsTab({
               onClick={() => setStatusFilter(opt.id)}
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 statusFilter === opt.id
-                  ? "bg-[#191F2C] text-white"
+                  ? "bg-elevated text-ink"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -766,13 +767,13 @@ function SessionsTab({
       </div>
 
       {/* Sessions Table/List */}
-      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#12161F]">
+      <div className="overflow-hidden rounded-xl border border-ink/[0.08] bg-card">
         {loading && sessions.length === 0 ? (
           <div className="space-y-2 p-4">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-14 animate-pulse rounded-lg bg-white/[0.03]"
+                className="h-14 animate-pulse rounded-lg bg-ink/[0.03]"
               />
             ))}
           </div>
@@ -784,7 +785,7 @@ function SessionsTab({
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-ink/[0.06]">
             {filtered.map((session) => (
               <SessionRow
                 key={session.id}
@@ -831,7 +832,7 @@ function SessionRow({
       className={`group flex cursor-pointer items-center justify-between gap-4 px-4 py-3 transition-colors ${
         selected
           ? "bg-indigo-500/10"
-          : "hover:bg-[#191F2C]/85"
+          : "hover:bg-elevated/85"
       }`}
     >
       {/* Left: Status + Title + Meta */}
@@ -856,7 +857,7 @@ function SessionRow({
           </span>
 
           {session.model && (
-            <span className="rounded border border-white/[0.08] bg-[#0B0D12]/80 px-1.5 py-[1px] font-mono text-[10px] text-slate-300">
+            <span className="rounded border border-ink/[0.08] bg-canvas/80 px-1.5 py-[1px] font-mono text-[10px] text-slate-300">
               {session.model}
             </span>
           )}
@@ -904,7 +905,7 @@ function SessionRow({
             onClick={() => session.cwd && actions.onOpenDirectory(session.cwd)}
             title={session.cwd ? `打开目录: ${session.cwd}` : "无本地目录"}
             aria-label="打开目录"
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-white/[0.08] hover:bg-white/[0.08] hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-ink/[0.08] hover:bg-ink/[0.08] hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
           >
             <FolderOpen className="h-3.5 w-3.5" />
           </button>
@@ -915,7 +916,7 @@ function SessionRow({
             onClick={() => session.cwd && actions.onOpenTerminal(session.cwd)}
             title={session.cwd ? `打开终端: ${session.cwd}` : "无本地目录"}
             aria-label="打开终端"
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-white/[0.08] hover:bg-white/[0.08] hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-ink/[0.08] hover:bg-ink/[0.08] hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
           >
             <Terminal className="h-3.5 w-3.5" />
           </button>
@@ -925,7 +926,7 @@ function SessionRow({
             onClick={() => actions.onOpenAgentApp(session.agentId)}
             title={`打开 ${session.agentName}`}
             aria-label="打开应用"
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-white/[0.08] hover:bg-white/[0.08] hover:text-indigo-300"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-ink/[0.08] hover:bg-ink/[0.08] hover:text-indigo-300"
           >
             <ExternalLink className="h-3.5 w-3.5" />
           </button>
@@ -975,7 +976,7 @@ function QuotasTab({
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-56 animate-pulse rounded-xl border border-white/[0.06] bg-[#12161F]"
+              className="h-56 animate-pulse rounded-xl border border-ink/[0.06] bg-card"
             />
           ))}
         </div>
@@ -997,9 +998,9 @@ function QuotasTab({
       )}
 
       {/* Extensible Provider Architecture Hint */}
-      <div className="rounded-xl border border-white/[0.08] bg-[#12161F]/70 p-4">
+      <div className="rounded-xl border border-ink/[0.08] bg-card/70 p-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#191F2C] text-slate-300">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ink/[0.08] bg-elevated text-slate-300">
             <Code2 className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
@@ -1008,15 +1009,15 @@ function QuotasTab({
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">
               Agent Hub 的数据契约原生支持三种配额模型：
-              <code className="mx-1 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-indigo-300">
+              <code className="mx-1 rounded bg-ink/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-indigo-300">
                 coding_plan
               </code>
               （如 Claude Code / Cursor 速率窗口）、
-              <code className="mx-1 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">
+              <code className="mx-1 rounded bg-ink/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">
                 api_balance
               </code>
               （如 OpenRouter / Anthropic / DeepSeek 余额接口）与
-              <code className="mx-1 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-emerald-300">
+              <code className="mx-1 rounded bg-ink/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-emerald-300">
                 activity_only
               </code>
               （本地日志/进程活跃统计）。在后端{" "}
@@ -1129,12 +1130,14 @@ function SettingsTab({
           设置 Settings
         </h2>
         <p className="mt-0.5 text-xs text-slate-400">
-          管理 API 密钥、后台轮询频率及本地 Agent 数据目录
+          管理外观、API 密钥、后台轮询频率及本地 Agent 数据目录
         </p>
       </div>
 
+      <AppearanceSettings />
+
       {/* DeepSeek API Key Card */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#12161F] p-5">
+      <section className="rounded-xl border border-ink/[0.08] bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-cyan-400/20 bg-cyan-500/12 text-cyan-300">
@@ -1180,7 +1183,7 @@ function SettingsTab({
                 }
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-lg border border-white/[0.1] bg-[#0B0D12] py-2 pl-3 pr-9 font-mono text-xs text-slate-100 placeholder:font-sans placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
+                className="w-full rounded-lg border border-ink/[0.1] bg-canvas py-2 pl-3 pr-9 font-mono text-xs text-slate-100 placeholder:font-sans placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
               />
               <button
                 type="button"
@@ -1222,7 +1225,7 @@ function SettingsTab({
             )}
           </div>
 
-          <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#0B0D12]/65 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
+          <div className="flex items-start gap-2 rounded-lg border border-ink/[0.06] bg-canvas/65 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
             <span>
               密钥仅保存在本机用户配置目录（Unix 文件权限严格设为{" "}
@@ -1234,7 +1237,7 @@ function SettingsTab({
       </section>
 
       {/* Auto-Refresh Interval Card */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#12161F] p-5">
+      <section className="rounded-xl border border-ink/[0.08] bg-card p-5">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-100">
@@ -1263,7 +1266,7 @@ function SettingsTab({
                 className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium tabular-nums transition-colors ${
                   active
                     ? "border-indigo-400/40 bg-indigo-500/20 text-indigo-200"
-                    : "border-white/[0.08] bg-[#0B0D12] text-slate-400 hover:border-white/[0.16] hover:text-slate-200"
+                    : "border-ink/[0.08] bg-canvas text-slate-400 hover:border-ink/[0.16] hover:text-slate-200"
                 }`}
               >
                 {secs}s
@@ -1274,7 +1277,7 @@ function SettingsTab({
       </section>
 
       {/* Local Data Paths Card */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#12161F] p-5">
+      <section className="rounded-xl border border-ink/[0.08] bg-card p-5">
         <h3 className="text-sm font-semibold text-slate-100">
           本地 Agent 数据目录
         </h3>
@@ -1297,7 +1300,7 @@ function SettingsTab({
               onChange={(e) => setCodexHome(e.target.value)}
               placeholder="~/.codex"
               spellCheck={false}
-              className="w-full rounded-lg border border-white/[0.1] bg-[#0B0D12] px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400/50 focus:outline-none"
+              className="w-full rounded-lg border border-ink/[0.1] bg-canvas px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400/50 focus:outline-none"
             />
           </div>
 
@@ -1315,7 +1318,7 @@ function SettingsTab({
               onChange={(e) => setAntigravityHome(e.target.value)}
               placeholder="~/.gemini/antigravity"
               spellCheck={false}
-              className="w-full rounded-lg border border-white/[0.1] bg-[#0B0D12] px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400/50 focus:outline-none"
+              className="w-full rounded-lg border border-ink/[0.1] bg-canvas px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-400/50 focus:outline-none"
             />
           </div>
 

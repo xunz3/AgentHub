@@ -74,12 +74,12 @@ export function SessionDetailDrawer({
       onClick={onClose}
     >
       <aside
-        className="animate-drawer-in flex h-full w-[420px] max-w-[92vw] flex-col border-l border-white/[0.1] bg-[#0F131B] shadow-2xl"
+        className="animate-drawer-in flex h-full w-[420px] max-w-[92vw] flex-col border-l border-ink/[0.1] bg-sidebar shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         aria-label="会话详情"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-ink/[0.08] px-5 py-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <StatusDot status={session.status} size="sm" />
@@ -103,7 +103,7 @@ export function SessionDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="关闭详情"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-white/[0.08] hover:bg-[#191F2C] hover:text-slate-100"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-ink/[0.08] hover:bg-elevated hover:text-slate-100"
           >
             <X className="h-4 w-4" />
           </button>
@@ -112,7 +112,7 @@ export function SessionDetailDrawer({
         {/* Scrollable Content */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* Working Directory */}
-          <div className="rounded-lg border border-white/[0.08] bg-[#12161F] p-3">
+          <div className="rounded-lg border border-ink/[0.08] bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-slate-400">
                 工作目录 (cwd)
@@ -121,7 +121,7 @@ export function SessionDetailDrawer({
                 <button
                   type="button"
                   onClick={handleCopyCwd}
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-300 transition-colors hover:bg-ink/[0.08] hover:text-ink"
                 >
                   {copiedPath ? (
                     <>
@@ -144,7 +144,7 @@ export function SessionDetailDrawer({
 
           {/* Preview */}
           {session.preview && (
-            <div className="rounded-lg border border-white/[0.08] bg-[#12161F] p-3">
+            <div className="rounded-lg border border-ink/[0.08] bg-card p-3">
               <div className="text-[11px] font-medium text-slate-400">
                 最近摘要 / Preview
               </div>
@@ -200,7 +200,7 @@ export function SessionDetailDrawer({
           </div>
 
           {/* Process & ID Details */}
-          <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#0B0D12]/60 px-3 py-2.5 text-[11px]">
+          <div className="space-y-1.5 rounded-lg border border-ink/[0.06] bg-canvas/60 px-3 py-2.5 text-[11px]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500">进程 PID</span>
               <span className="selectable font-mono tabular-nums text-slate-300">
@@ -217,13 +217,13 @@ export function SessionDetailDrawer({
         </div>
 
         {/* Bottom Action Bar */}
-        <div className="border-t border-white/[0.08] bg-[#12161F]/80 px-5 py-3.5">
+        <div className="border-t border-ink/[0.08] bg-card/80 px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={!session.cwd}
               onClick={() => session.cwd && actions.onOpenDirectory(session.cwd)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#191F2C] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/[0.18] hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-md border border-ink/[0.1] bg-elevated px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-ink/[0.18] hover:bg-ink/[0.1] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <FolderOpen className="h-3.5 w-3.5 text-slate-300" />
               <span>打开目录</span>
@@ -232,7 +232,7 @@ export function SessionDetailDrawer({
               type="button"
               disabled={!session.cwd}
               onClick={() => session.cwd && actions.onOpenTerminal(session.cwd)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#191F2C] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/[0.18] hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-md border border-ink/[0.1] bg-elevated px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-ink/[0.18] hover:bg-ink/[0.1] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Terminal className="h-3.5 w-3.5 text-slate-300" />
               <span>打开终端</span>
@@ -276,7 +276,7 @@ function MetaTile({
   mono?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-white/[0.06] bg-[#12161F] p-2.5">
+    <div className="rounded-lg border border-ink/[0.06] bg-card p-2.5">
       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
         {icon}
         <span>{label}</span>

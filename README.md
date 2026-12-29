@@ -1,6 +1,6 @@
 # Agent Hub
 
-轻量级跨平台（**macOS、Windows、Linux** — 桌面端 + 无 GUI 独立 CLI）本地 AI Coding Agent 统筹台。桌面端基于 **Tauri v2 + Rust + React + TypeScript + Tailwind CSS** 构建，提供**系统托盘气泡（Tray Popover）**与**完整桌面看板（Main Dashboard）**双窗口体验；终端 / 服务器等无 GUI 环境可直接运行零依赖的独立 `agent-hub-cli`。
+轻量级跨平台（**macOS、Windows、Linux** — 桌面端 + 无 GUI 独立 CLI）本地 AI Coding Agent 统筹台。桌面端基于 **Tauri v2 + Rust + React + TypeScript + Tailwind CSS** 构建，提供**系统托盘气泡（Tray Popover）**与**完整桌面看板（Main Dashboard）**，macOS 还支持可拖动的桌面圆盘；终端 / 服务器等无 GUI 环境可直接运行零依赖的独立 `agent-hub-cli`。
 
 ## 架构概览（Cargo Workspace）
 
@@ -22,6 +22,10 @@
   - 自动查询 `agy usage --json` 并只读查询 `~/.gemini/antigravity/conversation_summaries.db`，实时呈现运行中与空闲会话、工作区目录、步数及今日/7 日活跃统计。
 - **DeepSeek API（官方余额监控）**
   - 调用官方 `GET https://api.deepseek.com/user/balance`，展示可用状态、总余额及充值/赠送明细（优先展示 CNY）。
+- **桌面圆盘与外观**
+  - macOS 默认在桌面右下方显示置顶圆盘。单击圆盘可查看剩余额度和两条近期会话，运行中的会话优先。拖动圆盘时小面板跟随移动，靠近屏幕边缘会自动换边。单击会话区的箭头打开主看板，再次单击圆盘或点击面板外部即可收起。菜单栏保留完整快捷面板。
+  - 拖动圆盘可以调整位置，重启后会恢复。断开原显示器后，圆盘会回到可用屏幕内。可在主看板的「设置 → 桌面圆盘」中关闭或重新开启。
+  - 在「设置 → 外观主题」或快捷面板底部切换深色和浅色。主看板、快捷面板和圆盘同步切换，选择会保存在本机。
 - **托盘气泡 + 主看板 + 快捷操作**
   - 菜单栏 / 系统托盘实时显示运行中会话数（macOS 标题栏显示 `⚡N`），左键弹出 `380×520` 紧凑气泡，右键提供打开主看板、立即刷新、退出菜单；关闭主窗口默认最小化到托盘。
   - 一键打开项目目录、在项目目录打开终端（macOS 优先 iTerm / Terminal，Windows 使用 Windows Terminal / PowerShell / cmd，Linux 自动探测 `$TERMINAL` 与主流终端）、拉起对应 Agent 应用/网页，以及安全终止独立的 `codex` CLI 会话进程（内置双重确认与严格进程白名单校验，防止误杀宿主应用或系统进程）。
@@ -171,4 +175,11 @@ cargo test -p agent-hub-core -p agent-hub-cli
 
 # 仅测试桌面端 crate
 cargo test -p agent-hub
+```
+
+在 macOS 图形桌面中，可运行独立的圆盘跟随测试。它会移动自己的测试窗口，检查弹窗间距、靠边换向、收起和重新展开，不启动额度采集。测试日志写入 `target/orb-follow.log`，末行 `Ok(())` 表示通过。此测试检查窗口联动，鼠标拖动手势仍需单独验证。
+
+```bash
+npm run build
+cargo run -p agent-hub --release --features tauri/custom-protocol --example orb_follow
 ```

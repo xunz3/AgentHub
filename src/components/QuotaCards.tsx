@@ -73,7 +73,7 @@ function StatusBadge({ status }: { status: AgentQuotaSummary["status"] }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-400">
+    <span className="inline-flex items-center gap-1 rounded-full border border-ink/[0.1] bg-ink/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-400">
       暂不可用
     </span>
   );
@@ -106,7 +106,7 @@ export function TrayQuotaStrip({
     <div className="space-y-1.5">
       {/* Codex Compact Card */}
       {codex && (
-        <div className="rounded-lg border border-white/[0.08] bg-[#12161F] px-2.5 py-1.5">
+        <div className="rounded-lg border border-ink/[0.08] bg-card px-2.5 py-1.5">
           <div className="mb-1 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
@@ -172,7 +172,7 @@ export function TrayQuotaStrip({
       {antigravityHasWindows && antigravity ? (
         <>
           {/* Antigravity Multi-Window 2x2 Compact Card */}
-          <div className="rounded-lg border border-white/[0.08] bg-[#12161F] px-2.5 py-1.5">
+          <div className="rounded-lg border border-ink/[0.08] bg-card px-2.5 py-1.5">
             <div className="mb-1 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
@@ -201,7 +201,7 @@ export function TrayQuotaStrip({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
+            <div className="grid grid-cols-1 gap-x-2.5 gap-y-1.5 min-[340px]:grid-cols-2">
               {antigravity.windows.map((win) => {
                 const parts = getQuotaUsageParts(win.usedPercent);
                 const remainingColor = getRemainingColorClass(parts.tone);
@@ -243,7 +243,7 @@ export function TrayQuotaStrip({
 
           {/* DeepSeek Compact Single-Row Bar */}
           {deepseek && (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#12161F] px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-ink/[0.08] bg-card px-2.5 py-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
                 <span className="shrink-0 text-[11px] font-semibold text-slate-100">
@@ -291,7 +291,7 @@ export function TrayQuotaStrip({
         <div className="grid grid-cols-2 gap-1.5">
           {/* DeepSeek API Compact Card */}
           {deepseek && (
-            <div className="flex flex-col justify-between rounded-lg border border-white/[0.08] bg-[#12161F] px-2.5 py-1.5">
+            <div className="flex flex-col justify-between rounded-lg border border-ink/[0.08] bg-card px-2.5 py-1.5">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
@@ -348,7 +348,7 @@ export function TrayQuotaStrip({
 
           {/* Antigravity Compact Activity Card */}
           {antigravity && (
-            <div className="flex flex-col justify-between rounded-lg border border-white/[0.08] bg-[#12161F] px-2.5 py-1.5">
+            <div className="flex flex-col justify-between rounded-lg border border-ink/[0.08] bg-card px-2.5 py-1.5">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
@@ -416,7 +416,7 @@ export function ProviderQuotaCard({
         : Sparkles;
 
   return (
-    <section className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#12161F] p-4 transition-colors hover:border-white/[0.13]">
+    <section className="flex flex-col justify-between rounded-xl border border-ink/[0.08] bg-card p-4 transition-colors hover:border-ink/[0.13]">
       <div>
         {/* Card Header */}
         <div className="flex items-start justify-between gap-3">
@@ -456,7 +456,7 @@ export function ProviderQuotaCard({
                 type="button"
                 onClick={() => actions.onOpenAgentApp?.(quota.agentId)}
                 title={`打开 ${quota.displayName}`}
-                className="flex h-6 w-6 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-white/[0.08] hover:bg-[#191F2C] hover:text-slate-100"
+                className="flex h-6 w-6 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-ink/[0.08] hover:bg-elevated hover:text-slate-100"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </button>
@@ -485,7 +485,7 @@ export function ProviderQuotaCard({
                         key={`${win.label}-${win.windowMinutes}`}
                         className={
                           isMultiWindow
-                            ? "space-y-1.5 rounded-lg border border-white/[0.06] bg-[#0B0D12]/50 px-2.5 py-2"
+                            ? "space-y-1.5 rounded-lg border border-ink/[0.06] bg-canvas/50 px-2.5 py-2"
                             : "space-y-1.5"
                         }
                       >
@@ -517,14 +517,14 @@ export function ProviderQuotaCard({
                   })}
                 </div>
               ) : (
-                <div className="rounded-lg border border-white/[0.06] bg-[#0B0D12]/60 px-3 py-2.5 text-xs text-slate-400">
+                <div className="rounded-lg border border-ink/[0.06] bg-canvas/60 px-3 py-2.5 text-xs text-slate-400">
                   {quota.statusMessage ||
                     `未发现 ${quota.displayName} 速率窗口记录，稍后刷新将自动显示。`}
                 </div>
               )}
 
               {quota.activity && (
-                <div className="mt-3 grid grid-cols-4 gap-2 rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 px-2.5 py-2">
+                <div className="mt-3 grid grid-cols-4 gap-2 rounded-lg border border-ink/[0.06] bg-canvas/55 px-2.5 py-2">
                   <div>
                     <div className="text-[10px] text-slate-400">运行中</div>
                     <div
@@ -595,7 +595,7 @@ export function ProviderQuotaCard({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 p-2.5">
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-ink/[0.06] bg-canvas/55 p-2.5">
                     <div>
                       <div className="text-[10px] text-slate-400">充值余额</div>
                       <div className="mt-0.5 tabular-nums text-sm font-semibold text-slate-100">
@@ -644,7 +644,7 @@ export function ProviderQuotaCard({
             <div className="space-y-3">
               {quota.activity ? (
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 p-2.5">
+                  <div className="rounded-lg border border-ink/[0.06] bg-canvas/55 p-2.5">
                     <div className="text-[10px] text-slate-400">当前运行中</div>
                     <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
                       <span className="text-lg font-semibold text-emerald-400">
@@ -653,19 +653,19 @@ export function ProviderQuotaCard({
                       <span className="text-[11px] text-slate-500">个会话</span>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 p-2.5">
+                  <div className="rounded-lg border border-ink/[0.06] bg-canvas/55 p-2.5">
                     <div className="text-[10px] text-slate-400">累计执行步数</div>
                     <div className="mt-0.5 tabular-nums text-lg font-semibold text-teal-300">
                       {formatCompactNumber(quota.activity.totalSteps)}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 p-2.5">
+                  <div className="rounded-lg border border-ink/[0.06] bg-canvas/55 p-2.5">
                     <div className="text-[10px] text-slate-400">今日活跃会话</div>
                     <div className="mt-0.5 tabular-nums text-sm font-semibold text-slate-100">
                       {quota.activity.sessionsToday}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 p-2.5">
+                  <div className="rounded-lg border border-ink/[0.06] bg-canvas/55 p-2.5">
                     <div className="text-[10px] text-slate-400">近 7 天会话</div>
                     <div className="mt-0.5 tabular-nums text-sm font-semibold text-slate-100">
                       {quota.activity.sessions7d}
@@ -673,7 +673,7 @@ export function ProviderQuotaCard({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-lg border border-white/[0.06] bg-[#0B0D12]/55 px-3 py-2.5 text-xs text-slate-400">
+                <div className="rounded-lg border border-ink/[0.06] bg-canvas/55 px-3 py-2.5 text-xs text-slate-400">
                   暂无本地会话记录
                 </div>
               )}
@@ -692,7 +692,7 @@ export function ProviderQuotaCard({
 
       {/* Footer / Diagnostic info in detailed mode */}
       {detailed && (
-        <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11px] text-slate-500">
+        <div className="mt-4 flex items-center justify-between border-t border-ink/[0.06] pt-2.5 text-[11px] text-slate-500">
           <span className="font-mono text-[10px] text-slate-500">
             provider: {quota.agentId}
           </span>

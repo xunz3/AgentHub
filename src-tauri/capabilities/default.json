@@ -5,6 +5,7 @@
   "windows": ["main", "tray"],
   "permissions": [
     "core:default",
+    "core:app:allow-set-app-theme",
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-set-focus",

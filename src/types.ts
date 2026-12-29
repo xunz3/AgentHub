@@ -155,6 +155,10 @@ export interface UpdateSettingsPayload {
  */
 export const IPC_COMMANDS = {
   GET_DASHBOARD_SNAPSHOT: "get_dashboard_snapshot",
+  GET_CACHED_SNAPSHOT: "get_cached_snapshot",
+  RESIZE_ORB_PANEL: "resize_orb_panel",
+  GET_RUNNING_COUNT: "get_running_count",
+  TOGGLE_ORB_POPOVER: "toggle_orb_popover",
   GET_SETTINGS: "get_settings",
   UPDATE_SETTINGS: "update_settings",
   OPEN_DIRECTORY: "open_directory",
