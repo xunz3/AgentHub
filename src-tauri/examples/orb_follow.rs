@@ -270,6 +270,8 @@ fn check(
 
     #[cfg(windows)]
     {
+        use tauri::Listener;
+
         // Transfer focus to an unrelated test window without sending input
         // to the user's desktop or starting the dashboard's data providers.
         let outside = tauri::WebviewWindowBuilder::new(
@@ -285,17 +287,17 @@ fn check(
             return Err("the panel stayed visible after losing focus".into());
         }
         writeln!(log, "Outside focus dismissed the panel")?;
-        let set_visible = |visible| {
+        let set_appearance = |theme: &str, visible: bool| {
             app.emit(
                 "appearance-changed",
-                serde_json::json!({"theme":"light","orbVisible":visible}),
+                serde_json::json!({"theme": theme, "orbVisible": visible}),
             )
         };
-        set_visible(false)?;
+        set_appearance("light", false)?;
         if !wait_for(&|| !orb.is_visible().unwrap_or(true)) {
             return Err("the appearance setting did not hide the orb".into());
         }
-        set_visible(true)?;
+        set_appearance("light", true)?;
         if !wait_for(&|| orb.is_visible().unwrap_or(false)) || visible() {
             return Err("the orb did not return collapsed".into());
         }
@@ -314,11 +316,48 @@ fn check(
         if !wait_for(&visible) {
             return Err("the re-enabled orb did not open".into());
         }
-        set_visible(false)?;
+        set_appearance("light", false)?;
         if !wait_for(&|| !orb.is_visible().unwrap_or(true) && !visible()) {
             return Err("disabling the orb left a panel behind".into());
         }
         writeln!(log, "Disabling the expanded orb hid both windows")?;
+
+        // A system close must change the same preference as the dashboard
+        // switch. Hiding the native windows alone would leave it checked.
+        set_appearance("dark", true)?;
+        if !wait_for(&|| orb.is_visible().unwrap_or(false)) {
+            return Err("could not enable the orb for the close check".into());
+        }
+        // Change the theme after the close listener was registered.
+        set_appearance("light", true)?;
+        click()?;
+        if !wait_for(&visible) {
+            return Err("could not open the panel for the close check".into());
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        app.once("appearance-changed", move |event| {
+            let _ = tx.send(event.payload().to_owned());
+        });
+        orb.close()?;
+        let change = rx.recv_timeout(Duration::from_secs(2));
+        // Leave this probe's isolated web storage ready for the next run.
+        orb.eval("localStorage.removeItem('agent-hub:appearance')")?;
+        let change = change.map_err(|_| "closing the orb did not update the appearance setting")?;
+        let change: serde_json::Value = serde_json::from_str(&change)?;
+        if change["orbVisible"] != false || change["theme"] != "light" {
+            return Err("closing the orb did not preserve the current theme and switch off".into());
+        }
+        if !wait_for(&|| !orb.is_visible().unwrap_or(true) && !visible()) {
+            return Err("closing the orb left a window visible".into());
+        }
+        set_appearance("light", true)?;
+        if !wait_for(&|| orb.is_visible().unwrap_or(false)) || visible() {
+            return Err("a single settings change did not restore the collapsed orb".into());
+        }
+        writeln!(
+            log,
+            "System close synced the setting and one toggle restored the orb"
+        )?;
     }
     Ok(())
 }

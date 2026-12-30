@@ -83,7 +83,13 @@ async function placeOrb(restore: boolean, cancelled: () => boolean) {
   }
 }
 
-function useOrbWindow(visible: boolean) {
+function useOrbWindow() {
+  const { appearance, update } = useAppearance();
+  const visible = appearance.orbVisible;
+  // Keep the latest theme when closing, without re-placing the orb on a theme change.
+  const updateAppearance = useRef(update);
+  useLayoutEffect(() => { updateAppearance.current = update; }, [update]);
+
   useLayoutEffect(() => {
     document.documentElement.classList.add("orb-window");
     return () => document.documentElement.classList.remove("orb-window");
@@ -113,6 +119,13 @@ function useOrbWindow(visible: boolean) {
       else listeners.push(stop);
     }
     async function show() {
+      // Rust hides both windows immediately. Treat a system close like the
+      // settings switch so every webview and the next launch agree.
+      register(await orb.onCloseRequested((event) => {
+        event.preventDefault();
+        if (!disposed) updateAppearance.current({ orbVisible: false });
+      }));
+      if (disposed) return;
       await placeOrb(true, () => disposed).catch(console.error);
       if (disposed) return;
       await setOrbVisible(true);
@@ -130,8 +143,7 @@ function useOrbWindow(visible: boolean) {
 }
 
 export function DesktopOrb() {
-  const { appearance } = useAppearance();
-  useOrbWindow(appearance.orbVisible);
+  useOrbWindow();
   const [count, setCount] = useState<number | null>(null);
   const press = useRef<Point | null>(null);
 
